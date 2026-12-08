@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Metro Drive</title>
+<meta name="description" content="A free 3D driving game in your browser. Two cities, weather, police nakas, bus routes, challans, and races with friends.">
+<meta name="theme-color" content="#0d1218">
+<meta property="og:title" content="Metro Drive">
+<meta property="og:description" content="Drive, park and race your friends through Metro and Rang Nagar. Free, in the browser.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Inter:wght@400;600&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<canvas id="game"></canvas>
+
+<div id="hud" class="hidden">
+  <div class="mission glass"><div class="m-name" id="mName"></div><div class="m-wx" id="mWx"></div><div class="m-obj" id="mObj"></div><div class="m-steps" id="mSteps"></div></div>
+  <div class="timer glass" id="timer">0:00</div>
+  <div class="topright">
+    <canvas id="map" width="272" height="272" aria-label="Minimap"></canvas>
+    <div class="btns">
+      <button id="bPause" aria-label="Pause"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg></button>
+      <button id="bCam" aria-label="Change camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 11l5-3v8l-5-3z"/></svg></button>
+      <button id="bSound" aria-label="Toggle sound"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10v4h4l5 4V6L8 10z" fill="currentColor"/><path id="sndWave" d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></svg></button>
+      <button id="bRadio" aria-label="Radio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="18" height="12" rx="2"/><circle cx="15.5" cy="14" r="2.5"/><path d="M7 12h4M7 16h4M6 8l10-5"/></svg></button>
+    </div>
+  </div>
+  <div class="dash glass">
+    <div class="limit hidden" id="limit" aria-label="Speed limit"><b id="limitV">40</b></div>
+    <div class="speed"><b id="spd">0</b><small>KM/H</small></div>
+    <div class="gear" id="gear">P</div>
+    <div class="bars">
+      <div class="bar" id="fuelWrap"><label id="fuelLabel">FUEL</label><span><i id="fuelBar"></i></span></div>
+      <div class="bar"><label>DAMAGE</label><span><i id="dmgBar"></i></span></div>
+    </div>
+  </div>
+  <div id="radio" class="radio glass hidden">
+    <div class="radio-head"><b>RADIO</b><span id="rNow">Off</span></div>
+    <div class="radio-list" id="rList"></div>
+    <div class="row"><button class="chip-btn" id="rOff">Off</button><label class="chip-btn" for="rFile">Add songs</label><input id="rFile" type="file" accept="audio/*" multiple hidden></div>
+    <p class="radio-note">Songs you add play only in this browser. They aren't uploaded or saved.</p>
+  </div>
+  <div id="parkMeter" class="glass hidden"><b id="pmText">HOLD STILL</b><span><i id="parkFill"></i></span></div>
+  <div id="wheel" aria-label="Steering wheel">
+    <svg viewBox="0 0 100 100" id="wheelSvg">
+      <circle cx="50" cy="50" r="44" fill="none" stroke="#1b232e" stroke-width="12"/>
+      <circle cx="50" cy="50" r="44" fill="none" stroke="#3a4656" stroke-width="7"/>
+      <path d="M50 50 L10 54 M50 50 L90 54 M50 50 L50 92" stroke="#3a4656" stroke-width="8" stroke-linecap="round"/>
+      <circle cx="50" cy="50" r="13" fill="#1b232e" stroke="#3a4656" stroke-width="3"/>
+      <rect x="46" y="3" width="8" height="10" rx="2" fill="#f6b42c"/>
+    </svg>
+  </div>
+  <div id="pedals">
+    <div class="gearbox" id="gearbox" aria-label="Gear selector"><button data-g="P">P</button><button data-g="R">R</button><button data-g="N">N</button><button data-g="D">D</button></div>
+    <button id="hornB" aria-label="Horn">HORN</button>
+    <div class="pedal" id="brakeP">BRAKE</div>
+    <div class="pedal" id="gasP">GAS</div>
+  </div>
+</div>
+
+<div id="flash"></div>
+<div id="challan" class="challan hidden" role="status" aria-live="polite">
+  <div class="ch-head"><b id="chTitle">E-CHALLAN</b><span id="chNo"></span></div>
+  <div class="ch-dept" id="chDept"></div>
+  <dl class="ch-grid"><dt>Offence</dt><dd id="chOff">Jumping a red signal</dd><dt>Location</dt><dd id="chLoc"></dd><dt>Vehicle</dt><dd id="chVeh"></dd><dt>Speed</dt><dd id="chSpd"></dd><dt>Time</dt><dd id="chTime"></dd></dl>
+  <div class="ch-fine"><span>FINE</span><b id="chFine"></b></div>
+  <div class="ch-stamp">ISSUED</div>
+</div>
+<div id="toast"></div>
+<div id="count" class="hidden"></div>
+
+<div id="menu" class="overlay">
+  <div class="panel">
+    <div class="brand">
+      <svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true"><rect width="46" height="46" rx="11" fill="#f6b42c"/><path d="M10 29l3-8c.6-1.6 2-2.6 3.7-2.6h12.6c1.7 0 3.1 1 3.7 2.6l3 8v6h-4v-3H14v3h-4z" fill="#1d1300"/><circle cx="15.5" cy="28" r="2" fill="#f6b42c"/><circle cx="30.5" cy="28" r="2" fill="#f6b42c"/></svg>
+      <div><h1>Metro <em>Drive</em></h1><p id="brandSub">City missions in any weather. Drive clean, park tight, beat the clock.</p></div>
+      <div class="coins" id="coins">0</div>
+    </div>
+    <div class="menu-actions">
+      <div class="city-switch" role="group" aria-label="City"><button id="cMetro">Metro</button><button id="cIndia">Rang Nagar · India</button></div>
+      <button class="chip-btn primary" id="bFriends">Play with friends</button>
+      <button class="chip-btn" id="bGarage">Garage</button>
+      <button class="chip-btn" id="bGfx">Graphics: High</button>
+    </div>
+    <div class="levels" id="levels"></div>
+    <details class="help">
+      <summary>Controls</summary>
+      <p><b>Keyboard:</b> <kbd>W</kbd>/<kbd>↑</kbd> gas, <kbd>S</kbd>/<kbd>↓</kbd> brake, <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> steer, <kbd>E</kbd> shift up / <kbd>Q</kbd> shift down (P · R · N · D), <kbd>H</kbd> horn, <kbd>C</kbd> camera, <kbd>P</kbd> pause, <kbd>R</kbd> restart.<br>
+      <b>Touch:</b> drag the wheel, press GAS and BRAKE, tap P R N D to change gear. Turn the phone sideways.<br>
+      <b>Gears:</b> every mission starts in P. Shift to D to drive and R to reverse. Stop first: the gearbox won't change direction while you're moving. To finish a parking job, stop in the space and shift to P.<br>
+      <b>Weather:</b> rain and storms make the road slippery. Brakes need more distance and fast corners slide wide. Fog hides everything past a few car lengths.<br>
+      <b>Rang Nagar (India):</b> traffic drives on the left. Watch for autos, bikes weaving through, cows on the roadside, potholes and speed breakers. Cross speed breakers slowly or take damage.<br>
+      <b>Bus routes (Rang Nagar):</b> drive the Roadways bus, stop inside the blue zone at each bus stop and wait while passengers board. Tap the radio button to change songs or add your own.<br>
+      <b>Police:</b> a naka may flag you down at a junction. Stop inside the yellow box and hand over your papers. Speeding near them, lots of bumps, heavy damage or an old polluting car earn a challan. You can pay or argue (risky). Driving through without stopping costs 150 coins.<br>
+      <b>Lights:</b> jump a red light and you get a challan: a fine taken from your coins that doubles each time in a mission. On strict levels it also fails the job. Coins from missions buy cars and paint in the Garage.</p>
+    </details>
+  </div>
+</div>
+
+<div id="shop" class="overlay hidden">
+  <div class="panel shop-panel">
+    <div>
+      <div class="shop-head"><button class="navb" id="sPrev" aria-label="Previous car">‹</button><h2 id="sName"></h2><button class="navb" id="sNext" aria-label="Next car">›</button></div>
+      <div class="owned" id="sOwned"></div>
+      <p class="res-desc" id="sDesc"></p>
+      <div class="stat-list" id="sStats"></div>
+    </div>
+    <div>
+      <div class="shop-sub"><span>PAINT</span><span class="coins" id="sCoins">0</span></div>
+      <div class="swatches" id="sPaints"></div>
+      <p class="paint-name" id="sPaintName"></p>
+      <div class="row shop-actions"><button class="btn" id="sBack">Back</button><button class="btn primary" id="sAction">Select</button></div>
+    </div>
+  </div>
+</div>
+
+<div id="police" class="overlay hidden police-ov">
+  <div class="panel police-panel" role="dialog" aria-labelledby="copName">
+    <div class="cop-head"><svg class="cop-badge" viewBox="0 0 44 44" aria-hidden="true"><path d="M22 3l16 6v11c0 10-7 17-16 21C13 37 6 30 6 20V9z" fill="#1d4f9c" stroke="#f6b42c" stroke-width="2"/><path d="M22 12l2.6 5.4 6 .8-4.3 4.2 1 5.9L22 25.5l-5.3 2.8 1-5.9-4.3-4.2 6-.8z" fill="#f6b42c"/></svg><div><b id="copName"></b><small id="copDept"></small></div></div>
+    <p class="cop-line" id="copLine"></p>
+    <ul class="cop-list" id="copList"></ul>
+    <div class="row" id="copBtns"></div>
+  </div>
+</div>
+
+<div id="mp" class="overlay hidden">
+  <div class="panel mp-panel" role="dialog" aria-labelledby="mpTitle">
+    <div class="mp-head"><h2 id="mpTitle">Play with friends</h2><button class="navb" id="mpClose" aria-label="Close">×</button></div>
+    <div id="mpStart" class="mp-stack">
+      <label class="mp-field" for="mpName">Your name<input id="mpName" maxlength="16" autocomplete="nickname" placeholder="Driver"></label>
+      <button class="btn primary" id="mpCreate">Create a room</button>
+      <div class="mp-or">or join a friend</div>
+      <div class="mp-join"><input id="mpCode" maxlength="5" placeholder="CODE" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Room code"><button class="btn" id="mpJoin">Join</button></div>
+    </div>
+    <div id="mpRoom" class="mp-stack hidden">
+      <div class="mp-code"><small>ROOM CODE</small><b id="mpCodeShow"></b></div>
+      <div class="mp-link"><input id="mpLink" readonly aria-label="Room link"><button class="chip-btn" id="mpCopy">Share link</button></div>
+      <ul class="mp-roster" id="mpRoster"></ul>
+      <div id="mpHostCtl" class="mp-stack">
+        <div class="mp-modes"><button class="mode on" data-mode="race">Race · 4 checkpoints</button><button class="mode" data-mode="free">Free drive</button></div>
+        <button class="btn primary" id="mpGo">Start for everyone</button>
+      </div>
+      <p class="mp-wait hidden" id="mpWait">Waiting for the host to start…</p>
+      <div class="mp-stand" id="mpStand"></div>
+      <button class="btn" id="mpLeave">Leave room</button>
+    </div>
+    <p class="mp-status" id="mpStatus" role="status"></p>
+    <p class="mp-note">Rooms connect your browsers directly. Everyone plays in the host's city, in the car they picked in the Garage. Up to 6 drivers.</p>
+  </div>
+</div>
+
+<div id="result" class="overlay hidden">
+  <div class="panel res">
+    <h2 id="rTitle"></h2>
+    <p id="rReason"></p>
+    <div class="bigstars" id="rStars"></div>
+    <div class="stats" id="rStats"></div>
+    <div id="rStand"></div>
+    <div class="row">
+      <button class="btn" id="rMenu">Levels</button>
+      <button class="btn" id="rRetry">Retry</button>
+      <button class="btn primary" id="rNext">Next level</button>
+    </div>
+  </div>
+</div>
+
+<div id="pauseOv" class="overlay hidden">
+  <div class="panel res">
+    <h2>Paused</h2>
+    <p class="res-desc" id="pDesc"></p>
+    <div class="row">
+      <button class="btn" id="pMenu">Levels</button>
+      <button class="btn" id="pRestart">Restart</button>
+      <button class="btn primary" id="pResume">Resume</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- libraries -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<!-- game (classic scripts, loaded in order; they share one global scope) -->
+<script src="js/core.js"></script>
+<script src="js/renderer.js"></script>
+<script src="js/textures.js"></script>
+<script src="js/materials.js"></script>
+<script src="js/geometry.js"></script>
+<script src="js/city.js"></script>
+<script src="js/lights.js"></script>
+<script src="js/cars.js"></script>
+<script src="js/vehicles.js"></script>
+<script src="js/india-vehicles.js"></script>
+<script src="js/radio.js"></script>
+<script src="js/traffic.js"></script>
+<script src="js/weather.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/input.js"></script>
+<script src="js/game.js"></script>
+<script src="js/garage.js"></script>
+<script src="js/missions.js"></script>
+<script src="js/hud.js"></script>
+<script src="js/multiplayer.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

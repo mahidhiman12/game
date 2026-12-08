@@ -1,0 +1,271 @@
+'use strict';
+// Metro Drive · Game state, driving physics, collisions and level setup.
+// =====================================================================
+// game state & physics
+// =====================================================================
+let reds = 0, wasInside = false, hintCool = 0, lastGearShown = '', busPax = 0, busTotal = 0, lastGas = 0, fines = 0, chTimer = 0;
+let drive = car();
+let state = 'menu', curLevel = 0, goals = [], gi = 0, timeLeft = 0, hits = 0, damage = 0, fuel = null, parkHold = 0, hitCool = 0, countT = 0, lastCount = 0, routePath = [], routeT = 0;
+const cam = { mode:0, x:0, y:10, z:0, shake:0, orbit:0 };
+function circ(o, k){ const of = o.offs || OFFS; return [o.x + Math.sin(o.h) * of[k], o.z + Math.cos(o.h) * of[k]]; }
+const GEARS = ['P','R','N','D'];
+function shiftTo(g){
+  if (g === player.gear || (state !== 'play' && state !== 'countdown')) return;
+  const v = player.v;
+  if ((g === 'P' && Math.abs(v) > 1) || (g === 'R' && v > 1) || (g === 'D' && v < -1)){ toast('Stop before shifting to ' + g, 'bad', 1100); Sound.tone(110, .25, 'sawtooth', .07); return; }
+  player.gear = g; Sound.tone(g === 'P' ? 300 : 700, .06, 'square', .05);
+}
+const shiftBy = d => shiftTo(GEARS[clamp(GEARS.indexOf(player.gear) + d, 0, 3)]);
+function updatePlayer(dt){
+  const p = player, C = drive, w = WX[curWx];
+  let gas = state === 'play' ? input.gas : 0;
+  const brk = state === 'result' ? 0 : input.brake;
+  if (fuel !== null && fuel <= 0) gas = 0;
+  const grip = C.grip * w.grip, dir = p.gear === 'D' ? 1 : p.gear === 'R' ? -1 : 0;
+  if (p.gear === 'P') p.v = approach(p.v, 0, 25 * dt);
+  else {
+    let v = p.v;
+    if (gas && dir){ const vd = v * dir, maxv = dir > 0 ? C.top : MAXREV; v += dir * C.acc * (dir > 0 ? 1 : .8) * Math.min(1, .7 + .3 * grip) * (1 - Math.max(0, vd) / maxv) * dt; }
+    const resist = (brk ? C.brake * Math.min(1, .48 + .52 * grip) : 0) + .55 + .0045 * v * v;
+    v = v > 0 ? Math.max(0, v - resist * dt) : Math.min(0, v + resist * dt);
+    p.v = v;
+  }
+  const sp = Math.abs(p.v);
+  if (C.ev){ p.sub = 0; p.rpm = 800 + sp * 160; }
+  else if (dir > 0){ const b = [0, 5, 10, 15, 20, 26]; let g = 1; while (g < 5 && sp > b[g]) g++; p.sub = g; p.rpm = (g === 1 ? 900 : 1500) + clamp((sp - b[g - 1]) / (b[g] - b[g - 1]), 0, 1) * 4200 * (gas ? 1 : .8); }
+  else if (dir < 0){ p.sub = 0; p.rpm = 900 + sp / MAXREV * 3800; }
+  else { p.sub = 0; p.rpm = approach(p.rpm || 800, gas ? 5600 : 800, (gas ? 9000 : 6000) * dt); }
+  if (hintCool > 0) hintCool -= dt;
+  if (gas && !dir && state === 'play' && hintCool <= 0){ toast(p.gear === 'P' ? 'In P. Shift to D to drive (E key or D button)' : 'In N. Shift to D or R', 'info', 1800); hintCool = 3; }
+  const maxSteer = .62 * C.steer / (1 + sp / 14), delta = input.steer * maxSteer;
+  let yaw = -(p.v / (p.wb || WB)) * Math.tan(delta);
+  const lim = 13 * grip / Math.max(sp, 2);
+  p.skid = 0;
+  if (Math.abs(yaw) > lim){ p.skid = Math.min(1, (Math.abs(yaw) / lim - 1) * 2) * Math.min(1, sp / 8); yaw = Math.sign(yaw) * lim; }
+  if (brk && sp > 7 && grip < .8) p.skid = Math.max(p.skid, .55);
+  p.h += yaw * dt; p.yaw = yaw;
+  p.x += Math.sin(p.h) * p.v * dt; p.z += Math.cos(p.h) * p.v * dt;
+  p.steerVis = delta; p.braking = !!brk && state !== 'result';
+  if (fuel !== null && state === 'play') fuel = Math.max(0, fuel - (Math.abs(p.v * dt) * (.05 + .1 * (p.v / C.top) ** 2) + gas * dt * .35) * C.fuel);
+  return gas;
+}
+function collide(){
+  const p = player, fx = Math.sin(p.h), fz = Math.cos(p.h);
+  let pow = 0, hitWhat = null;
+  const wallHit = (nx, nz) => { const dn = fx * nx + fz * nz, into = -dn * p.v; if (into > 0) p.v *= (1 - .85 * Math.abs(dn)); return Math.max(0, into); };
+  const pc = p.cr || CR, po = p.offs || OFFS;
+  for (let k = 0; k < po.length; k++){
+    let [cx, cz] = circ(p, k);
+    const bi = Math.floor(cx / P), bj = Math.floor(cz / P);
+    for (let i = bi - 1; i <= bi + 1; i++) for (let j = bj - 1; j <= bj + 1; j++){
+      const b = blockAt(i, j); if (!b || !b.solid) continue;
+      const qx = clamp(cx, b.x0, b.x1), qz = clamp(cz, b.z0, b.z1), dx = cx - qx, dz = cz - qz, d2 = dx * dx + dz * dz;
+      if (d2 >= pc * pc) continue;
+      let nx, nz, push;
+      if (d2 < 1e-8){ const pen = [[cx - b.x0, -1, 0],[b.x1 - cx, 1, 0],[cz - b.z0, 0, -1],[b.z1 - cz, 0, 1]].sort((u, w) => u[0] - w[0])[0]; nx = pen[1]; nz = pen[2]; push = pen[0] + pc; }
+      else { const d = Math.sqrt(d2); nx = dx / d; nz = dz / d; push = pc - d; }
+      p.x += nx * push; p.z += nz * push; cx += nx * push; cz += nz * push;
+      pow = Math.max(pow, wallHit(nx, nz));
+    }
+    const lo = -HALF + pc, hi = SIZE + HALF - pc;
+    if (cx < lo){ p.x += lo - cx; pow = Math.max(pow, wallHit(1, 0)); }
+    if (cx > hi){ p.x -= cx - hi; pow = Math.max(pow, wallHit(-1, 0)); }
+    if (cz < lo){ p.z += lo - cz; pow = Math.max(pow, wallHit(0, 1)); }
+    if (cz > hi){ p.z -= cz - hi; pow = Math.max(pow, wallHit(0, -1)); }
+  }
+  for (const list of [traffic, parked, cows, policeObs, fixedObs, MP.obstacles]) for (const o of list){
+    const oo = o.offs || OFFS, ocr = o.cr || CR, reach = 4 + (o.half || 2.1);
+    if ((o.x - p.x) ** 2 + (o.z - p.z) ** 2 > reach * reach) continue;
+    for (let a = 0; a < po.length; a++) for (let b = 0; b < oo.length; b++){
+      const [ax, az] = circ(p, a), bx = o.x + Math.sin(o.h) * oo[b], bz = o.z + Math.cos(o.h) * oo[b];
+      const dx = ax - bx, dz = az - bz, d = Math.hypot(dx, dz);
+      if (d >= pc + ocr || d < 1e-5) continue;
+      if (o.cow) hitWhat = 'cow'; if (o.cop) hitWhat = 'cop';
+      const nx = dx / d, nz = dz / d, push = pc + ocr - d;
+      p.x += nx * push; p.z += nz * push;
+      const rel = -((fx * p.v - Math.sin(o.h) * o.v) * nx + (fz * p.v - Math.cos(o.h) * o.v) * nz);
+      if (rel > 0) p.v *= .45;
+      pow = Math.max(pow, rel);
+      if (o.traffic) o.stun = 2.5;
+    }
+  }
+  if (pow > 1.4) registerHit(pow, hitWhat);
+}
+function registerHit(pow, what){
+  if (hitCool > 0 || state !== 'play') return;
+  hitCool = .7; hits++;
+  const add = clamp(pow * 4, 4, 40) * drive.armor;
+  damage = Math.min(100, damage + add);
+  cam.shake = clamp(pow / 10, .15, .6);
+  Sound.crash(pow);
+  const L = LEVELS[curLevel];
+  if (what === 'cop') issueChallan(police ? police.b : [1, 1], 'Hitting a police officer', 300, true);
+  if (L.test){ testDeduct(15, what === 'cow' ? 'You hit a cow' : what === 'cop' ? 'You hit a police officer' : 'You hit something'); if (state !== 'play') return; }
+  if (L.fragile) return finish(false, cargoRuined(L));
+  if (L.noCrash) return finish(false, what === 'cow' ? 'You hit a cow. This job needs a clean run.' : 'You bumped into something. This job needs a clean run.');
+  if (damage >= 100) return finish(false, 'The car is wrecked.');
+  if (L.comfort && damage >= 50) return finish(false, 'Passengers complained about the rough ride.');
+  if (what !== 'cop') toast((what === 'cow' ? 'You hit a cow! +' : 'Bump! +') + Math.round(add) + '% damage', 'bad');
+}
+
+// =====================================================================
+// levels
+// =====================================================================
+function startLevel(idx){
+  curLevel = idx; const L = LEVELS[idx], r = rng(1000 + idx * 77);
+  const veh = L.vehicle || null, tag = save.car + '/' + save.paint + '/' + (veh || '');
+  drive = veh === 'bus' ? BUS_STATS : car();
+  if (player.mesh.userData.carId !== tag){ buildPlayerCar(save.car, save.paint, veh); player.mesh.userData.carId = tag; }
+  const st = randomLane(r);
+  const s0 = 8 + (MP.active ? MP.slot : 0) * 7; player.x = st.lg.sx + st.lg.dx * s0; player.z = st.lg.sz + st.lg.dz * s0; player.h = Math.atan2(st.lg.dx, st.lg.dz);
+  player.v = 0; player.bob = 0; player.gear = 'P'; player.rpm = 800; input.steer = 0; touch.wheelAngle = 0; player.mesh.visible = true;
+  goals = []; let px = player.x, pz = player.z;
+  clearParked();
+  const addParked = (x, z, h) => { const o = { x, z, h, v:0 }; o.mesh = makeCar({ body:TRAFFIC_BODIES[Math.floor(r() * TRAFFIC_BODIES.length)], color:TRAFFIC_COLORS[Math.floor(r() * TRAFFIC_COLORS.length)], kind:'parked' }); o.mesh.position.set(x, 0, z); o.mesh.rotation.y = h; scene.add(o.mesh); parked.push(o); };
+  for (const kind of L.goals){
+    if (kind === 'cp'){
+      let best = null;
+      for (let t = 0; t < 400; t++){
+        const ln = randomLane(r), lg = ln.lg, x = lg.sx + lg.dx * lg.len / 2, z = lg.sz + lg.dz * lg.len / 2, d = Math.abs(x - px) + Math.abs(z - pz);
+        best = { kind:'cp', x, z }; if (d >= 2.3 * P && d <= 4.2 * P) break;
+      }
+      goals.push(best); px = best.x; pz = best.z;
+    } else if (kind === 'parallel'){
+      let ln;
+      for (let t = 0; t < 400; t++){
+        ln = randomLane(r); const lg = ln.lg, mx = lg.sx + lg.dx * lg.len / 2, mz = lg.sz + lg.dz * lg.len / 2;
+        const b = blockAt(Math.floor((mx + lg.rx * SIDE * (HALF + 3)) / P), Math.floor((mz + lg.rz * SIDE * (HALF + 3)) / P)), d = Math.abs(mx - px) + Math.abs(mz - pz);
+        if (b && b.solid && d >= 2 * P && d <= 4.5 * P) break;
+      }
+      const lg = ln.lg, h = Math.atan2(lg.dx, lg.dz), gap = L.gap || 7;
+      const cx = lg.sx + lg.dx * lg.len / 2 + lg.rx * 2.2 * SIDE, cz = lg.sz + lg.dz * lg.len / 2 + lg.rz * 2.2 * SIDE;
+      goals.push({ kind:'park', style:'parallel', x:cx, z:cz, h, w:2.4, l:gap, tolLat:.45, tolLon:Math.max(.35, (gap - 4.4) / 2), tolAng:.12, dirReq:false, rx:cx, rz:cz });
+      for (const sg of [-1, 1]){ const off = gap / 2 + 2.25; addParked(cx + lg.dx * off * sg, cz + lg.dz * off * sg, h); if (r() < .7) addParked(cx + lg.dx * (off + 5.6) * sg, cz + lg.dz * (off + 5.6) * sg, h); }
+      px = cx; pz = cz;
+    } else if (kind === 'stop' || kind === 'stand'){
+      let ln;
+      for (let t = 0; t < 400; t++){
+        ln = randomLane(r); const lg = ln.lg, mx = lg.sx + lg.dx * lg.len / 2, mz = lg.sz + lg.dz * lg.len / 2;
+        const b = blockAt(Math.floor((mx + lg.rx * SIDE * (HALF + 3)) / P), Math.floor((mz + lg.rz * SIDE * (HALF + 3)) / P)), d = Math.abs(mx - px) + Math.abs(mz - pz);
+        if (b && b.type === 'build' && d >= 1.6 * P && d <= 4 * P && !goals.some(q => Math.hypot(q.x - mx, q.z - mz) < 40)) break;
+      }
+      const lg = ln.lg, h = Math.atan2(lg.dx, lg.dz), mx = lg.sx + lg.dx * lg.len / 2, mz = lg.sz + lg.dz * lg.len / 2;
+      const cx = mx + lg.rx * SIDE * 1.2, cz = mz + lg.rz * SIDE * 1.2;
+      goals.push({ kind:'stop', final:kind === 'stand', x:cx, z:cz, h, w:3.4, l:12, tolLat:1.8, tolLon:3.8, lg, mx, mz, pax:kind === 'stand' ? 0 : 3 + (r() * 5 | 0), hold:0, bt:0, boarding:false, people:[], rx:cx, rz:cz });
+      px = cx; pz = cz;
+    } else {
+      let lot = lots[0];
+      for (let t = 0; t < 50; t++){ lot = lots[Math.floor(r() * lots.length)]; const b = lot.block; if (Math.abs((b.x0 + b.x1) / 2 - px) + Math.abs((b.z0 + b.z1) / 2 - pz) > 1.6 * P) break; }
+      const spot = lot.spots[Math.floor(r() * 2) * 13 + 2 + Math.floor(r() * 9)], back = kind === 'backin';
+      goals.push({ kind:'park', style:back ? 'backin' : 'lot', x:spot.x, z:spot.z, h:back ? (spot.row < 0 ? Math.PI : 0) : 0, w:3, l:5.5, tolLat:.55, tolLon:.75, tolAng:back ? .2 : .15, dirReq:back, spot, lot, rx:(lot.block.x0 + lot.block.x1) / 2, rz:(lot.block.z0 + lot.block.z1) / 2 });
+      px = spot.x; pz = spot.z;
+    }
+  }
+  for (const lot of lots){
+    const tg = goals.find(g => g.lot === lot);
+    for (const s of lot.spots){
+      if (tg && s === tg.spot) continue;
+      const near = tg && s.row === tg.spot.row && Math.abs(s.col - tg.spot.col) === 1;
+      if ((near && L.tight) || r() < (tg ? (L.fill ?? .4) : .35)) addParked(s.x, s.z, (r() < .5 ? 0 : Math.PI) + (r() - .5) * .06);
+    }
+  }
+  buildStops(r); busPax = 0; busTotal = 0;
+  clearCows(); if (INDIA) spawnCows(L.cows || 6, r);
+  spawnTraffic(L.traffic, player.x, player.z);
+  followTarget = null;
+  if (L.follow){ followTarget = addTarget(st, 30); goals = [{ kind:'follow', x:followTarget.x, z:followTarget.z }]; }
+  setEnvironment(L.tod || 'day', L.wx || 'clear');
+  reds = 0; fines = 0; wasInside = true; hintCool = 0;
+  clearPolice(); policeCool = 6 + Math.random() * 6; policeCount = 0; policeTry = ''; lastCheckHits = 0; $('police').classList.add('hidden');
+  testScore = 100; overT = 0; legLeft = L.legTime || 0; lostT = 0; $('challan').classList.add('hidden'); $('challan').classList.remove('show');
+  gi = 0; timeLeft = L.time; hits = 0; damage = 0; fuel = L.fuel ?? null; parkHold = 0; hitCool = 0; routeT = 0;
+  countT = 3; lastCount = 4; state = 'countdown';
+  cam.x = player.x - Math.sin(player.h) * 9; cam.z = player.z - Math.cos(player.h) * 9; cam.y = 4;
+  $('mName').textContent = L.name;
+  $('mWx').textContent = TOD_LABEL[L.tod || 'day'] + ' · ' + WX[L.wx || 'clear'].label;
+  $('fuelWrap').classList.toggle('hidden', fuel === null); $('fuelLabel').textContent = drive.ev ? 'CHARGE' : 'FUEL';
+  renderSteps(); showGoal(); updateRoute();
+  $('pDesc').textContent = L.desc;
+  for (const id of ['menu','result','pauseOv','shop','mp']) $(id).classList.add('hidden');
+  $('hud').classList.remove('hidden'); $('count').classList.remove('hidden');
+  toast(L.desc, 'info', 2600);
+}
+function renderSteps(){ $('mSteps').innerHTML = goals.map((g, k) => `<i class="${k < gi ? 'done' : k === gi ? 'now' : ''}"></i>`).join(''); }
+function showGoal(){
+  const g = goals[gi];
+  beacon.visible = !!g; bay.visible = !!g && (g.kind === 'park' || g.kind === 'stop');
+  if (!g){ bayArrow.visible = false; return; }
+  beacon.position.set(g.x, 0, g.z);
+  const s = g.kind === 'park' || g.kind === 'follow' ? .55 : 1; beacon.scale.set(s, g.kind === 'park' ? .6 : 1, s);
+  bayArrow.visible = g.kind === 'park' && g.dirReq;
+  if (g.kind === 'park' || g.kind === 'stop'){ bay.position.set(g.x, .07, g.z); bay.scale.set(g.w, 1, g.l); bay.rotation.y = g.h; bayMat.color.setHex(0xf6b42c); bayArrow.position.set(g.x, .09, g.z); bayArrow.rotation.y = g.h; }
+}
+function completeGoal(){
+  gi++; renderSteps(); Sound.chime(); legLeft = LEVELS[curLevel].legTime || 0;
+  if (gi >= goals.length) return finish(true);
+  toast(goals[gi - 1].kind === 'cp' ? 'Checkpoint!' : goals[gi - 1].kind === 'stop' ? 'All aboard! Next stop' : 'Parked!', 'good');
+  showGoal(); routeT = 0;
+}
+function finish(ok, reason){
+  if (state === 'result') return;
+  const L = LEVELS[curLevel];
+  state = 'result'; $('parkMeter').classList.add('hidden'); $('count').classList.add('hidden'); Sound.skid(0);
+  let stars = 0, coins = 0;
+  if (ok){
+    stars = 1 + (timeLeft / L.time > .3 ? 1 : 0) + ((fuel !== null ? fuel / L.fuel > .2 : hits === 0 && reds === 0) ? 1 : 0);
+    if (L.test) stars = testScore >= 95 ? 3 : testScore >= 85 ? 2 : 1;
+    if (L.follow) stars = 1 + (hits === 0 ? 1 : 0) + (reds === 0 ? 1 : 0);
+    coins = 30 + stars * 40 + (L.wx === 'rain' || L.wx === 'storm' || L.wx === 'fog' ? 30 : 0) + (L.tod === 'night' ? 20 : 0) + (L.vehicle === 'bus' ? busTotal * 5 : 0);
+    prog().stars[curLevel] = Math.max(prog().stars[curLevel] || 0, stars);
+    if (L.unlockAt == null) prog().unlocked = Math.max(prog().unlocked, Math.min(BASE_LEVELS, curLevel + 2));
+    save.coins += coins; persist();
+    toast('Mission complete!', 'good');
+  } else { Sound.fail(); toast(reason.split('.')[0], 'bad', 1600); }
+  $('rTitle').textContent = ok ? 'Mission complete' : 'Mission failed';
+  $('rTitle').className = ok ? 'ok' : 'no';
+  $('rReason').textContent = ok ? (L.test ? 'You passed with ' + testScore + ' points. Licence approved!' : L.follow ? (INDIA ? 'You stayed on the auto. The bag is back with its owner.' : 'You never lost the taxi.') : stars === 3 ? 'Perfect run.' : stars === 2 ? 'Nice driving.' : 'Done. Go faster and cleaner for more stars.') + ' You earned ' + coins + ' coins.' + (fines ? ' Challans cost you ' + fines + '.' : '') : reason + (fines ? ' Challans cost you ' + fines + ' coins.' : '');
+  $('rStars').innerHTML = '★'.repeat(stars) + '<s>' + '★'.repeat(3 - stars) + '</s>';
+  const stat = (k, v) => `<div><small>${k}</small><b>${v}</b></div>`;
+  $('rStats').innerHTML = stat('TIME LEFT', fmt(Math.max(0, timeLeft))) + stat('BUMPS', hits) + stat('CHALLANS', reds ? reds + ' · −' + fines : '0') + (L.test ? stat('SCORE', testScore) : fuel !== null ? stat('FUEL LEFT', Math.round(fuel / L.fuel * 100) + '%') : stat('DAMAGE', Math.round(damage) + '%'));
+  const hasNext = curLevel + 1 < LEVELS.length && isUnlocked(curLevel + 1);
+  $('rNext').classList.toggle('hidden', !hasNext); $('rRetry').classList.toggle('primary', !hasNext);
+  if (MP.active && (L.race || L.free)){ $('rNext').classList.add('hidden'); $('rRetry').classList.add('hidden'); $('rMenu').textContent = 'Back to room'; } else { $('rRetry').classList.remove('hidden'); $('rMenu').textContent = 'Levels'; }
+  MP.onResult(ok, L);
+  setTimeout(() => { if (state === 'result') $('result').classList.remove('hidden'); }, 1100);
+}
+function tags(L){
+  const t = [];
+  if (L.tod === 'night') t.push('<b class="night">Night</b>'); else if (L.tod === 'dusk') t.push('<b class="night">Dusk</b>');
+  if (L.wx && WX[L.wx].short) t.push(`<b class="${WX[L.wx].wet ? 'wet' : ''}">${WX[L.wx].short}</b>`);
+  if (L.goals.includes('parallel')) t.push('<b>Parallel</b>');
+  if (L.goals.includes('backin')) t.push('<b>Reverse</b>');
+  if (L.strict) t.push('<b>Strict lights</b>');
+  if (L.noCrash) t.push('<b>No bumps</b>');
+  if (L.vehicle === 'bus') t.push('<b class="bus">Bus</b>');
+  if (L.comfort) t.push('<b>Comfort</b>');
+  if (L.police > .5) t.push('<b>Police</b>');
+  if (L.follow) t.push('<b>Chase</b>');
+  if (L.fragile) t.push('<b>Fragile</b>');
+  if (L.test) t.push('<b>Exam</b>');
+  if (L.bumpStrict) t.push('<b>Speed breakers</b>');
+  if (L.fuel) t.push('<b>Fuel</b>');
+  return t.join('');
+}
+function openMenu(){
+  state = 'menu'; setEnvironment('day', 'clear'); Radio.stop(); $('radio').classList.add('hidden'); $('challan').classList.add('hidden'); clearPolice(); $('police').classList.add('hidden');
+  for (const id of ['result','pauseOv','hud','count','shop']) $(id).classList.add('hidden');
+  beacon.visible = bay.visible = arrow.visible = bayArrow.visible = false; player.mesh.visible = false; Sound.skid(0);
+  $('coins').textContent = save.coins;
+  $('bGfx').textContent = 'Graphics: ' + (HIGH ? 'High' : 'Low');
+  $('cMetro').classList.toggle('on', !INDIA); $('cIndia').classList.toggle('on', INDIA);
+  $('brandSub').textContent = INDIA ? 'Rang Nagar, India: autos, bikes, cows and speed breakers. Traffic drives on the left.' : 'City missions in any weather. Drive clean, park tight, beat the clock.';
+  $('levels').innerHTML = LEVELS.map((L, k) => {
+    if (L.hidden) return '';
+    const locked = !isUnlocked(k), s = prog().stars[k] || 0;
+    return `<button class="lvl" data-k="${k}" ${locked ? 'disabled' : ''}><span class="no">${L.vehicle === 'bus' ? 'BUS ROUTE' : 'LEVEL ' + (k + 1)}${locked ? ' · LOCKED' : ''}</span><span class="nm">${L.name}</span><span class="tags">${tags(L)}</span><span class="st">${'★'.repeat(s)}<s>${'★'.repeat(3 - s)}</s></span></button>`;
+  }).join('');
+  $('menu').classList.remove('hidden');
+  if (!traffic.length) spawnTraffic(26, -999, -999);
+  if (INDIA && !cows.length) spawnCows(10, Math.random);
+}
+
