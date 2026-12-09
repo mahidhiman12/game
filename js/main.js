@@ -36,7 +36,7 @@ function frame(now){
     }
     if (state === 'play'){ updateMission(dt); if (INDIA && state === 'play') roadHazards(dt); if (state === 'play') updatePolice(dt); routeT -= dt; if (routeT <= 0 && state === 'play'){ updateRoute(); routeT = .5; } }
     const g = goals[gi];
-    arrow.visible = !!g && (state === 'play' || state === 'countdown') && cam.mode !== 2;
+    arrow.visible = !!g && !g.hidden && !LEVELS[curLevel].baraat && (state === 'play' || state === 'countdown') && cam.mode !== 2;
     if (arrow.visible){ arrow.position.set(player.x, 3.1 + Math.sin(now / 250) * .12, player.z); arrow.rotation.y = Math.atan2(g.x - player.x, g.z - player.z); }
     beacon.userData.cyl.material.opacity = .16 + Math.sin(now / 300) * .07;
     beacon.userData.ring.rotation.z = now / 900;
@@ -45,7 +45,7 @@ function frame(now){
   }
   const eKind = state === 'shop' || state === 'menu' ? 'none' : player.kind === 'car' ? (drive.ev ? 'ev' : drive.rusty ? 'rusty' : 'car') : player.kind;
   Sound.engine(player.rpm || 800, gas, state === 'play' || state === 'countdown', eKind);
-  MP.update(dt);
+  MP.update(dt); Desi.frame(state === 'paused' ? 0 : dt);
   updateCamera(dt); updateWeather(state === 'paused' ? 0 : dt); updateLampLights(dt); updateCarGlows(); updateHud(); drawMap(now);
   renderer.render(scene, camera);
 }

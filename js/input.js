@@ -20,7 +20,7 @@ addEventListener('keydown', e => {
     if (e.code === 'KeyC') cycleCam();
     if (e.code === 'KeyE') shiftBy(1);
     if (e.code === 'KeyQ') shiftBy(-1);
-    if (e.code === 'KeyH'){ Sound.horn(); MP.horn(); }
+    if (e.code === 'KeyH'){ Sound.horn(); MP.horn(); Desi.onHorn(); }
     if (e.code === 'KeyR') startLevel(curLevel);
     if (e.code === 'KeyP' || e.code === 'Escape') pause();
   } else if (state === 'paused' && (e.code === 'KeyP' || e.code === 'Escape')) resume();
@@ -44,7 +44,7 @@ function pedal(el, key){
   el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('lostpointercapture', off);
 }
 pedal($('gasP'), 'gas'); pedal($('brakeP'), 'brake');
-$('hornB').addEventListener('pointerdown', e => { e.preventDefault(); Sound.horn(); MP.horn(); });
+$('hornB').addEventListener('pointerdown', e => { e.preventDefault(); Sound.horn(); MP.horn(); Desi.onHorn(); });
 $('gearbox').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b){ e.preventDefault(); shiftTo(b.dataset.g); } });
 function readInput(dt){
   input.gas = (keys.ArrowUp || keys.KeyW || touch.gas) ? 1 : 0;

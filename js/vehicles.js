@@ -14,11 +14,11 @@ function buildPlayerCar(carId, paintIdx, veh){
   if (player.mesh){ player.mesh.remove(headL, headT); scene.remove(player.mesh); }
   const C = carById(carId), pt = PAINTS[paintIdx] || PAINTS[0], kind = veh || C.vehicle || 'car';
   if (kind === 'car'){
-    player.mesh = makeCar({ body:C.body, color:pt.hex, metal:pt.metal, kind:'player', rusty:C.rusty });
+    player.mesh = makeCar({ body:C.body, color:pt.hex, metal:pt.metal, kind:'player', rusty:C.rusty, roof:pt.roof, art:pt.art });
     const t = BODY[C.body]; Object.assign(player, { kind:'car', half:t.len / 2, offs:OFFS, cr:CR, wb:WB });
     headL.position.set(0, t.hood - .1, t.len / 2);
   } else {
-    player.mesh = makeVehicle(kind, { color:pt.hex, roadways:true, player:true });
+    player.mesh = makeVehicle(kind, { color:pt.hex, roadways:true, player:true, top:pt.roof, art:pt.art });
     const u = player.mesh.userData; Object.assign(player, { kind, half:u.half, offs:u.offs, cr:u.cr, wb:{ auto:1.75, bike:1.3, bus:6.2 }[kind] });
     headL.position.set(0, u.lf.y, u.lf.z);
   }

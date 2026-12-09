@@ -10,6 +10,10 @@ const MP = (() => {
   const conns = new Map(), remotes = new Map();
   let peer = null, hostConn = null, code = '', myId = '', mode = 'race', roster = [], standings = [];
   let rewarded = false, sendT = 0, joinTimer = 0, colorIdx = 1, leaving = false, myName = '';
+  // Cow Tag: the host decides who carries the cow and keeps everyone's carrying time
+  let itId = null, itTimes = {}, lastTag = 0, cowHat = null, itSendT = 0;
+  const HAT_Y = { car:1.5, auto:1.9, bike:1.75, bus:3.3 };
+  const isTag = () => !!(LEVELS[curLevel] && LEVELS[curLevel].tag);
   try { myName = localStorage.getItem('metrodrive.name') || ''; } catch(e) {}
 
   const el = id => document.getElementById(id);
@@ -40,9 +44,10 @@ const MP = (() => {
     renderStand();
   }
   function renderStand(){
-    const html = standings.length ? `<h3>RACE RESULTS</h3><ol>${standings.map(s => `<li>${escHtml(s.name)} · ${raceTime(s.time)}</li>`).join('')}</ol>` : '';
+    const title = isTag() ? 'COW TAG · TIME WITH THE COW' : 'RACE RESULTS';
+    const html = standings.length ? `<h3>${title}</h3><ol>${standings.map(s => `<li>${escHtml(s.name)} · ${raceTime(s.time)}</li>`).join('')}</ol>` : '';
     el('mpStand').innerHTML = html;
-    el('rStand').innerHTML = api.active && LEVELS[curLevel] && LEVELS[curLevel].race ? (html || '<h3>RACE RESULTS</h3><p>Waiting for drivers to finish…</p>') : '';
+    el('rStand').innerHTML = api.active && LEVELS[curLevel] && (LEVELS[curLevel].race || LEVELS[curLevel].tag) ? (html || `<h3>${title}</h3><p>Waiting for the results…</p>`) : '';
   }
 
   // ---------------- host side ----------------
@@ -83,6 +88,24 @@ const MP = (() => {
     } else if (d.t === 's'){ broadcast(Object.assign({}, d, { t:'p', id:c.peer }), c.peer); apply(c.peer, d); }
     else if (d.t === 'horn'){ broadcast({ t:'horn', id:c.peer }, c.peer); horn(c.peer); }
     else if (d.t === 'fin'){ record(c.peer, +d.time || 0); }
+    else if (d.t === 'tag'){ if (c.peer === itId) setIt(String(d.target)); }
+  }
+  function setIt(id){
+    if (!api.isHost || !roster.some(p => p.id === id)) return;
+    if (itId && itId !== id && performance.now() - lastTag < 2500) return;
+    broadcast({ t:'it', id }); onIt(id);
+  }
+  function onIt(id){
+    itId = id; lastTag = performance.now(); placeHat();
+    const p = roster.find(q => q.id === id);
+    if (state === 'play' || state === 'countdown') toast(id === myId ? 'You have the cow! Bump someone to pass it on' : (p ? p.name : 'Someone') + ' has the cow!', id === myId ? 'bad' : 'info', 1800);
+  }
+  function placeHat(){
+    if (!cowHat) cowHat = Desi.makeCowHat();
+    if (cowHat.parent) cowHat.parent.remove(cowHat);
+    if (!isTag() || !itId) return;
+    const mine = itId === myId, r = remotes.get(itId), mesh = mine ? player.mesh : r && r.mesh; if (!mesh) return;
+    mesh.add(cowHat); cowHat.position.set(0, HAT_Y[mine ? player.kind : r.kind] || 1.6, -.2);
   }
   function record(id, time){
     if (standings.some(s => s.id === id)) return;
@@ -93,9 +116,10 @@ const MP = (() => {
   function go(){
     if (!api.isHost) return;
     standings = []; rewarded = false;
-    const level = mode === 'race' ? RACE_LEVEL : FREE_LEVEL; let slot = 1;
+    const level = { race:RACE_LEVEL, free:FREE_LEVEL, tag:TAG_LEVEL, autorace:AUTORACE_LEVEL }[mode] ?? RACE_LEVEL; let slot = 1;
     for (const c of conns.values()) if (c.open) c.send({ t:'start', mode, level, slot:slot++ });
     pushRoster(); begin({ mode, level, slot:0 });
+    if (mode === 'tag'){ itId = null; itTimes = {}; setIt(roster[Math.random() * roster.length | 0].id); }
   }
 
   // ---------------- guest side ----------------
@@ -131,6 +155,8 @@ const MP = (() => {
     else if (d.t === 'start'){ standings = []; rewarded = false; begin(d); }
     else if (d.t === 'stand'){ standings = d.list || []; onStand(); }
     else if (d.t === 'full'){ status('That room is full (6 drivers).', true); }
+    else if (d.t === 'it'){ onIt(String(d.id)); }
+    else if (d.t === 'itT'){ itTimes = d.times || {}; }
   }
 
   // ---------------- shared ----------------
@@ -139,15 +165,16 @@ const MP = (() => {
     else if (hostConn && hostConn.open) hostConn.send(m);
   }
   function begin(d){
-    mode = d.mode; api.slot = d.slot | 0; hide(); startLevel(d.level);
-    toast(d.mode === 'race' ? 'Race! First through all 4 checkpoints wins' : 'Free drive with your friends', 'info', 2400);
+    mode = d.mode; api.slot = d.slot | 0; hide(); itId = null; itTimes = {}; startLevel(d.level);
+    toast({ race:'Race! First through all 4 checkpoints wins', autorace:'Auto race! Everyone in an auto, 4 checkpoints', tag:'Cow Tag! Bump a friend to pass the cow', free:'Free drive with your friends' }[d.mode] || 'Go!', 'info', 2400);
   }
   function onStand(){
     render(); renderStand();
     const i = standings.findIndex(s => s.id === myId);
     if (i >= 0 && !rewarded){
       rewarded = true; const bonus = [150, 80, 40][i] || 20; save.coins += bonus; persist();
-      toast((['1st', '2nd', '3rd'][i] || 'Finished') + ' place! +' + bonus + ' coins', 'good', 2600);
+      if (i === 0 && isTag()) Desi.ach('tag');
+      toast((['1st', '2nd', '3rd'][i] || 'Finished') + ' place! +' + money(bonus), 'good', 2600);
     }
   }
   function roundRect(g, x, y, w, h, r){ g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
@@ -165,8 +192,8 @@ const MP = (() => {
   function buildMesh(d, p){
     const C = carById(d.car), pt = PAINTS[d.paint] || PAINTS[0], kind = d.veh || C.vehicle || 'car';
     let mesh, half, offs, cr;
-    if (kind === 'car'){ mesh = makeCar({ body:C.body, color:pt.hex, metal:pt.metal, kind:'traffic', rusty:C.rusty }); half = BODY[C.body].len / 2; offs = OFFS; cr = CR; }
-    else { mesh = makeVehicle(kind, { color:pt.hex, roadways:true }); const u = mesh.userData; half = u.half; offs = u.offs; cr = u.cr; }
+    if (kind === 'car'){ mesh = makeCar({ body:C.body, color:pt.hex, metal:pt.metal, kind:'traffic', rusty:C.rusty, roof:pt.roof, art:pt.art }); half = BODY[C.body].len / 2; offs = OFFS; cr = CR; }
+    else { mesh = makeVehicle(kind, { color:pt.hex, roadways:true, top:pt.roof, art:pt.art }); const u = mesh.userData; half = u.half; offs = u.offs; cr = u.cr; }
     const tag = nameTag(p ? p.name : 'Friend', p ? p.color : '#ffffff'); tag.position.y = kind === 'bus' ? 4.4 : kind === 'bike' ? 2.4 : 2.7; mesh.add(tag);
     return { mesh, half, offs, cr, kind, color:p ? p.color : '#ffffff', v:0 };
   }
@@ -176,7 +203,7 @@ const MP = (() => {
     const key = d.car + '/' + d.paint + '/' + (d.veh || '');
     if (!r || r.key !== key){
       if (r) scene.remove(r.mesh);
-      r = Object.assign(buildMesh(d, roster.find(q => q.id === id)), { id, key, x:d.x, z:d.z, h:d.h });
+      r = Object.assign(buildMesh(d, roster.find(q => q.id === id)), { id, key, x:d.x, z:d.z, h:d.h, remoteId:id });
       remotes.set(id, r); scene.add(r.mesh);
     }
     r.tx = d.x; r.tz = d.z; r.th = d.h; r.v = d.v || 0; r.steer = d.st || 0; r.braking = !!d.b; r.lvl = d.lvl; r.seen = performance.now();
@@ -208,6 +235,10 @@ const MP = (() => {
       syncCar(r, dt, r.steer); obs.push(r);
     }
     api.obstacles = obs;
+    if (isTag()){
+      if (itId && cowHat && !cowHat.parent) placeHat();
+      if (api.isHost && state === 'play' && itId){ itTimes[itId] = (itTimes[itId] || 0) + dt; itSendT -= dt; if (itSendT <= 0){ itSendT = 1; broadcast({ t:'itT', times:itTimes }); } }
+    } else if (cowHat && cowHat.parent) cowHat.parent.remove(cowHat);
   }
   function drawMap(c){
     if (!api.active) return;
@@ -226,9 +257,9 @@ const MP = (() => {
   }
   function leave(fromClose){
     const was = api.active, L = LEVELS[curLevel];
-    teardown(); api.active = false; api.isHost = false; roster = []; standings = []; myId = ''; code = '';
+    teardown(); api.active = false; api.isHost = false; roster = []; standings = []; myId = ''; code = ''; itId = null; if (cowHat && cowHat.parent) cowHat.parent.remove(cowHat);
     render();
-    if (was && L && (L.race || L.free) && state !== 'menu' && state !== 'shop') openMenu();
+    if (was && L && (L.race || L.free || L.tag) && state !== 'menu' && state !== 'shop') openMenu();
     if (!fromClose) status('You left the room.');
   }
   function init(){
@@ -258,8 +289,21 @@ const MP = (() => {
     init, update, drawMap, open:show, showLobby:show,
     horn(){ if (api.active) send({ t:'horn' }); },
     count(){ return api.active ? Math.max(1, roster.length) : 1; },
+    bump(id){
+      if (!api.active || !isTag() || itId !== myId || state !== 'play' || performance.now() - lastTag < 2500) return;
+      if (api.isHost) setIt(id); else { lastTag = performance.now(); send({ t:'tag', target:id }); }
+    },
+    tagText(){
+      const p = roster.find(q => q.id === itId), mine = (itTimes[myId] || 0).toFixed(1);
+      return (itId === myId ? 'YOU HAVE THE COW! Bump a friend to pass it' : (p ? p.name : 'Someone') + ' has the cow · keep away!') + ' · your time with it ' + mine + ' s';
+    },
     onResult(ok, L){
-      if (!api.active || !L.race) return;
+      if (!api.active) return;
+      if (L.tag){
+        if (api.isHost){ standings = roster.map(p => ({ id:p.id, name:p.name, time:itTimes[p.id] || 0 })).sort((a, b) => a.time - b.time); broadcast({ t:'stand', list:standings }); onStand(); }
+        renderStand(); return;
+      }
+      if (!L.race) return;
       if (ok){ const t = L.time - timeLeft; if (api.isHost) record('host', t); else send({ t:'fin', time:t }); }
       renderStand();
     },

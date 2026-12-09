@@ -25,7 +25,7 @@ function makeVehicle(kind, opts){
   const ball = (mat, r, x, y, z) => { const m = new THREE.Mesh(SPH, mat); m.scale.setScalar(r); m.position.set(x, y, z); m.castShadow = HIGH; g.add(m); return m; };
   let ud;
   if (kind === 'auto'){
-    const [bc0, tc] = AUTO_COLORS[R() * AUTO_COLORS.length | 0], bc = opts.color ?? bc0, bm = vm(bc, .45, .2), tm = vm(tc, .6), seat = vm(0x2a1d16, .8);
+    const [bc0, tc] = AUTO_COLORS[R() * AUTO_COLORS.length | 0], bc = opts.color ?? bc0, bm = opts.art ? Desi.desiArtMat(opts.art) : vm(bc, .45, .2), tm = vm(opts.top ?? tc, .6), seat = vm(0x2a1d16, .8);
     bx(bm, 1.3, .5, 1.75, 0, .55, -.35, true); bx(bm, .8, .9, .45, 0, .78, .9, true);
     bx(seat, 1.1, .3, .55, 0, .95, -.6); bx(seat, 1.1, .5, .12, 0, 1.25, -.88); bx(bm, 1.32, .55, .08, 0, 1.12, -1.18);
     const can = new THREE.Mesh(autoCanopy(), tm); can.position.set(0, 1.05, -.12); can.castShadow = HIGH; g.add(can);
@@ -37,7 +37,7 @@ function makeVehicle(kind, opts){
     wh(.27, .14, 0, .27, 1.0); wh(.27, .14, .63, .27, -.75); wh(.27, .14, -.63, .27, -.75);
     ud = { half:1.35, cr:.72, offs:[-.6, .6], lf:{ x:.05, y:1.22, z:1.16 }, lr:{ x:.45, y:.72, z:-1.26 }, wr:.27 };
   } else if (kind === 'bike'){
-    const bm = vm(opts.color ?? [0x1a1a1a, 0xb8202a, 0x1f4fa0, 0xd8d8d8, 0x2a2a2a][R() * 5 | 0], .35, .4), sm = vm(SHIRTS[R() * SHIRTS.length | 0], .85), pants = vm(0x2b2b3a, .9), skin = vm(0x8d5a3b, .7);
+    const bm = opts.art ? Desi.desiArtMat(opts.art) : vm(opts.color ?? [0x1a1a1a, 0xb8202a, 0x1f4fa0, 0xd8d8d8, 0x2a2a2a][R() * 5 | 0], .35, .4), sm = vm(SHIRTS[R() * SHIRTS.length | 0], .85), pants = vm(0x2b2b3a, .9), skin = vm(0x8d5a3b, .7);
     wh(.3, .1, 0, .3, .62); wh(.3, .1, 0, .3, -.62);
     bx(bm, .32, .32, 1.05, 0, .58, 0, true); bx(vm(0x1a1a1a, .6), .3, .12, .6, 0, .82, -.2);
     bx(vm(0x333333, .4, .6), .07, .62, .07, 0, .78, .56).rotation.x = .3; bx(vm(0x1a1a1a, .5), .66, .05, .05, 0, 1.08, .48);

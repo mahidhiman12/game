@@ -8,6 +8,7 @@ const WB = 2.6, OFFS = [-1.35, 0, 1.35], CR = 0.95, MAXREV = 6, MAX_TRAFFIC = 40
 const DIRS = [[1,0],[-1,0],[0,1],[0,-1]];
 let save0 = null; try { save0 = JSON.parse(localStorage.getItem('metrodrive.v1')); } catch(e) {}
 const CITY = save0 && save0.city === 'india' ? 'india' : 'metro', INDIA = CITY === 'india', SIDE = INDIA ? -1 : 1;
+const money = n => INDIA ? '₹' + n : n + ' coins';
 const BUMPS = [], POTHOLES = [], BUMP_SEG = new Map();
 const segKey = (a, b) => a[1] === b[1] ? 'h' + Math.min(a[0], b[0]) + ',' + a[1] : 'v' + a[0] + ',' + Math.min(a[1], b[1]);
 const LG = 8, LY = 2.5, LA = 1.5, LCYC = 2 * (LG + LY + LA);
@@ -44,6 +45,14 @@ const PAINTS = [
   { name:'Signal Red', hex:0xb3211a, price:0 }, { name:'Arctic White', hex:0xe6e9ec, price:0, metal:.15 }, { name:'Graphite', hex:0x2a2e33, price:0 },
   { name:'Midnight Blue', hex:0x13285a, price:150 }, { name:'Racing Green', hex:0x0e4a2d, price:150 }, { name:'Sunburst Orange', hex:0xe0601a, price:150 },
   { name:'Taxi Yellow', hex:0xefb40b, price:150 }, { name:'Plum', hex:0x56204d, price:200 }, { name:'Liquid Silver', hex:0xb4bcc4, price:200, metal:.95 }, { name:'Deep Teal', hex:0x0c6f73, price:200 },
+  // desi paint jobs: roof = two-tone roof or auto canopy, art = painted pattern (desiArt in desi.js)
+  { name:'Kaali-Peeli Taxi', hex:0x141414, roof:0xf2b705, price:250, metal:.2 },
+  { name:'Roadways Green', hex:0x1f6b3a, roof:0xf0c419, price:250, metal:.25 },
+  { name:'Truck Art', hex:0xffffff, art:'truck', price:400, metal:.1 },
+  { name:'Auto Lime', hex:0x2f8f2f, roof:0xe8d020, price:200, metal:.2 },
+  { name:'Holi Rangeela', hex:0xffffff, art:'holi', price:350, metal:.1 },
+  { name:'Kesariya', hex:0xf07a12, price:200 },
+  { name:'Tiranga', hex:0xffffff, art:'tiranga', price:300, metal:.1 },
 ];
 const WX = {
   clear:  { label:'Clear', short:'', cloud:.28, fog:.0021, grip:1, rain:0, wet:false },
@@ -92,6 +101,15 @@ const LEVELS_IN = [
   { name:'Follow That Auto', desc:'A passenger left her bag in an auto. Stay within 60 m of the marked auto for 80 seconds. Lose it for 6 seconds and it is gone.', goals:[], time:80, follow:80, traffic:26, cows:6, police:0, unlockAt:4 },
   { name:'RTO Driving Test', desc:'The examiner is in the passenger seat. Stay under 40 km/h, no bumps, no red lights, stop for police, then park. Keep 70 points to pass.', goals:['cp','cp','park'], time:270, traffic:16, cows:4, fill:.5, test:true, speedLimit:40, police:.6, policeMax:2, unlockAt:5 },
   { name:'Last Bus Home', desc:'Midnight, a thunderstorm, police nakas and a full bus. Three stops, then the bus stand.', goals:['stop','stop','stop','stand'], time:420, traffic:18, cows:4, vehicle:'bus', tod:'night', wx:'storm', comfort:true, police:.6, policeMax:2, unlockAt:7 },
+  // ---- desi missions (most of their logic lives in desi.js) ----
+  { name:'Auto Duty', desc:'Your own auto for a six-minute shift. Stop next to people waving on the roadside, haggle the fare and drop them off. Smooth rides earn tips.', goals:[], time:360, shift:true, vehicle:'auto', traffic:22, cows:6, police:.12, unlockAt:1 },
+  { name:'Baraat Escort', desc:'Drive behind the wedding procession to the venue. Stay 6 to 45 m behind it, never bump it, and honk to get the dancers going.', goals:[], time:75, follow:75, baraat:true, traffic:16, cows:4, police:0, tod:'dusk', noCrash:true, unlockAt:2 },
+  { name:'Holi Hai!', desc:'Four drops on Holi. Kids on the roadside throw colour balloons at you. Bura na mano, Holi hai!', goals:['cp','cp','cp','cp'], time:250, traffic:20, cows:5, fest:'holi', holi:true, unlockAt:2 },
+  { name:'Dabbawala Rush', desc:'Five tiffins to five offices before lunch at 1 PM. Three bumps and the dabbas spill.', goals:['cp','cp','cp','cp','cp'], time:330, traffic:24, cows:6, dabba:true, maxHits:3, hitMsg:'The dabbas spilled. Lunch is ruined for five offices.', unlockAt:3 },
+  { name:'Gully Cricket', desc:'Three drops, and kids are playing cricket in the street. Wait for the over to finish, honk to hurry them, or go round on the other side.', goals:['cp','cp','cp'], time:240, traffic:18, cows:5, gully:5, unlockAt:3 },
+  { name:'Ambulance Corridor', desc:'Three drops. When you hear a siren behind you, pull over to the left so the ambulance can pass.', goals:['cp','cp','cp'], time:250, traffic:24, cows:5, amb:3, unlockAt:4 },
+  { name:'Diwali Night', desc:'Deliver mithai boxes on Diwali night. Firecrackers scare the cows into the road. Two bumps and the mithai breaks.', goals:['cp','cp','cp'], time:250, traffic:22, cows:10, tod:'night', fest:'diwali', maxHits:2, hitMsg:'The mithai box broke. Happy Diwali anyway!', unlockAt:4 },
+  { name:'Pani Puri Hunt', desc:"Gupta ji's pani puri thela moves every day. Follow the clues and find it without a map, then take the puris home before they go soggy.", goals:['hunt','cp'], time:260, traffic:18, cows:6, unlockAt:5 },
 ];
 const LEVELS = INDIA ? LEVELS_IN : LEVELS_METRO;
 const BASE_LEVELS = LEVELS.filter(l => l.unlockAt == null).length;
@@ -99,15 +117,19 @@ const isUnlocked = k => { const L = LEVELS[k]; return L.unlockAt != null ? prog(
 // hidden levels used by "Play with friends"
 LEVELS.push(
   { name:'Friends Race', desc:'Race your friends through four checkpoints. First to finish wins.', goals:['cp','cp','cp','cp'], time:300, traffic:16, cows:4, police:0, race:true, hidden:true, unlockAt:-1 },
-  { name:'Free Drive', desc:'Drive around the city with your friends.', goals:[], time:99999, traffic:22, cows:6, police:INDIA ? .15 : .08, policeMax:3, free:true, hidden:true, unlockAt:-1 });
-const RACE_LEVEL = LEVELS.length - 2, FREE_LEVEL = LEVELS.length - 1;
+  { name:'Free Drive', desc:'Drive around the city with your friends.', goals:[], time:99999, traffic:22, cows:6, police:INDIA ? .15 : .08, policeMax:3, free:true, hidden:true, unlockAt:-1 },
+  { name:'Cow Tag', desc:'One driver carries the cow. Bump another driver to pass it on. Whoever carries it the least wins.', goals:[], time:180, traffic:12, cows:4, police:0, tag:true, hidden:true, unlockAt:-1 },
+  { name:'Auto Race', desc:'Everyone in an auto. Four checkpoints, first one home wins.', goals:['cp','cp','cp','cp'], time:300, traffic:16, cows:4, police:0, race:true, vehicle:'auto', hidden:true, unlockAt:-1 });
+const RACE_LEVEL = LEVELS.length - 4, FREE_LEVEL = LEVELS.length - 3, TAG_LEVEL = LEVELS.length - 2, AUTORACE_LEVEL = LEVELS.length - 1;
 
 // =====================================================================
 // save
 // =====================================================================
-let save = { unlocked:1, stars:[], coins:0, cars:['rusty'], car:'rusty', paints:[0,1,2], paint:0, gfx:null, city:'metro', india:{ unlocked:1, stars:[] } };
+let save = { unlocked:1, stars:[], coins:0, cars:['rusty'], car:'rusty', paints:[0,1,2], paint:0, gfx:null, city:'metro', india:{ unlocked:1, stars:[] }, ach:{}, stat:{}, fest:'auto', best:{} };
 try { const s = JSON.parse(localStorage.getItem('metrodrive.v1')); if (s && typeof s.unlocked === 'number') save = Object.assign(save, s); } catch(e) {}
 if (save.gfx !== 'high' && save.gfx !== 'low') save.gfx = (window.matchMedia && matchMedia('(pointer: coarse)').matches) ? 'low' : 'high';
+for (const k of ['ach', 'stat', 'best']) if (!save[k] || typeof save[k] !== 'object') save[k] = {};
+if (typeof save.fest !== 'string') save.fest = 'auto';
 if (!Array.isArray(save.cars)) save.cars = ['rusty']; if (!save.cars.includes('rusty')) save.cars.unshift('rusty');
 function persist(){ try { localStorage.setItem('metrodrive.v1', JSON.stringify(save)); } catch(e) {} }
 const HIGH = save.gfx === 'high';

@@ -59,7 +59,7 @@ const staticGlow = glowPoints(lampSpots.length + lightHeads.length, 2.8);
   lampSpots.forEach(([x, z, gx, gz], k) => pa.setXYZ(k, x + gx * .5, 6.15, z + gz * .5));
   lightHeads.forEach((h, k) => pa.setXYZ(lampSpots.length + k, h.x, -50, h.z));
 }
-const MAXG = (MAX_TRAFFIC + 1) * 4;
+const MAXG = (MAX_TRAFFIC + 5) * 4;
 const carGlow = glowPoints(MAXG, 1.35);
 const LCOL = { r:new THREE.Color(0xff3b30), y:new THREE.Color(0xffc21a), g:new THREE.Color(0x2ee66b) };
 let lampLit = 0, bulbGlow = .35;

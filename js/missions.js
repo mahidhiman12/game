@@ -116,30 +116,32 @@ function openPoliceDialog(){
 function copVerdict(){
   const v = police.viol;
   if (!v.length){
-    save.coins += 25; persist(); if (LEVELS[curLevel].test) testScore = Math.min(100, testScore + 5); Sound.chime();
+    save.coins += 25; persist(); if (LEVELS[curLevel].test) testScore = Math.min(100, testScore + 5); Sound.chime(); excuses = 0;
     showCop(INDIA ? 'Sab theek hai. Dhyaan se chalaiye!' : 'Everything checks out. Drive safe.', INDIA ? 'All in order. Drive carefully!' : '',
-      [['Licence', 'Valid', true], ['Registration', 'Valid', true], [INDIA ? 'Pollution certificate' : 'Insurance', 'Valid', true], ['Good driver bonus', '+25 coins', true]],
+      [['Licence', 'Valid', true], ['Registration', 'Valid', true], [INDIA ? 'Pollution certificate' : 'Insurance', 'Valid', true], ['Good driver bonus', '+' + money(25), true]],
       [[INDIA ? 'Dhanyavaad' : 'Thank you, officer', closeCop, true]]);
     return;
   }
   showCop(INDIA ? 'Yeh dekhiye, challan banta hai.' : "I'm going to have to write you a ticket.", INDIA ? 'Look at this, that means a challan.' : '',
-    v.map(([t, f]) => [t, f + ' coins']).concat([['Total', police.total + ' coins']]),
-    [['Pay ' + police.total + ' coins', () => payCop(police.total), true], [INDIA ? 'Argue (risky)' : 'Argue the ticket (risky)', argueCop]]);
+    v.map(([t, f]) => [t, money(f)]).concat([['Total', money(police.total)]]),
+    [['Pay ' + money(police.total), () => payCop(police.total), true], [INDIA ? 'Argue (risky)' : 'Argue the ticket (risky)', argueCop],
+     [INDIA ? '"Ghar pe emergency hai!"' : '"Family emergency!"', copExcuse], [INDIA ? '"Chacha ji ko phone karta hoon"' : '"Let me call my lawyer"', copCall]]);
 }
 function payCop(n){ issueChallan(police.b, police.viol.length > 1 ? 'Multiple offences at a police check' : police.viol[0][0], n, true); closeCop(); }
 function argueCop(){
   if (Math.random() < .45){
-    Sound.chime();
-    showCop(INDIA ? 'Achha theek hai, is baar chhod rahe hain.' : "Alright. I'll let you off with a warning.", INDIA ? 'Fine, I will let you off this time.' : '', [['Challan waived', '0 coins', true]], [[INDIA ? 'Dhanyavaad' : 'Thank you, officer', closeCop, true]]);
+    Sound.chime(); if (stat('waived') >= 3) ach('jugaad');
+    showCop(INDIA ? 'Achha theek hai, is baar chhod rahe hain.' : "Alright. I'll let you off with a warning.", INDIA ? 'Fine, I will let you off this time.' : '', [['Challan waived', money(0), true]], [[INDIA ? 'Dhanyavaad' : 'Thank you, officer', closeCop, true]]);
     return;
   }
   const d = police.total * 2; Sound.whistle();
-  showCop(INDIA ? 'Bahas karoge? Ab double challan!' : 'Arguing with me? That just doubled your fine.', INDIA ? 'Arguing with me? Now it is double.' : '', [['Double challan', d + ' coins']], [['Pay ' + d + ' coins', () => payCop(d), true]]);
+  showCop(INDIA ? 'Bahas karoge? Ab double challan!' : 'Arguing with me? That just doubled your fine.', INDIA ? 'Arguing with me? Now it is double.' : '', [['Double challan', money(d)]], [['Pay ' + money(d), () => payCop(d), true]]);
 }
 function closeCop(){ $('police').classList.add('hidden'); if (police) police.phase = 'done'; lastCheckHits = hits; policeCool = 25; if (state === 'police') state = 'play'; }
 function addTarget(ln, sv){
   const c = { a:ln.a, b:ln.b, lg:ln.lg, s:sv, mode:'lane', v:0, cruise:9.5, wait:0, ghost:0, stun:3.4, traffic:true, braking:false, lat:0, latT:0, latTimer:99, target:true };
-  if (INDIA){ c.mesh = makeVehicle('auto', { color:0x1f7a3a }); const u = c.mesh.userData; Object.assign(c, { half:u.half, cr:u.cr, offs:u.offs, kind:'auto' }); }
+  if (LEVELS[curLevel].baraat){ c.mesh = Desi.makeBaraat(); const u = c.mesh.userData; Object.assign(c, { half:u.half, cr:u.cr, offs:u.offs, kind:'baraat', cruise:2.7, stun:4, baraat:true }); }
+  else if (INDIA){ c.mesh = makeVehicle('auto', { color:0x1f7a3a }); const u = c.mesh.userData; Object.assign(c, { half:u.half, cr:u.cr, offs:u.offs, kind:'auto' }); }
   else { c.mesh = makeCar({ body:'sedan', color:0xefb40b, taxi:true, kind:'traffic' }); c.half = 2.2; c.kind = 'car'; }
   placeLane(c); chooseNext(c);
   for (const o of traffic.filter(o => Math.hypot(o.x - c.x, o.z - c.z) < 16)){ scene.remove(o.mesh); traffic.splice(traffic.indexOf(o), 1); }
@@ -148,11 +150,11 @@ function addTarget(ln, sv){
 function followTick(dt){
   const tg = followTarget, g = goals[0]; if (!tg || !traffic.includes(tg)) return finish(false, 'The target vanished.');
   g.x = tg.x; g.z = tg.z;
-  const d = Math.hypot(tg.x - player.x, tg.z - player.z);
-  if (d > 60){
+  const d = Math.hypot(tg.x - player.x, tg.z - player.z), bar = !!tg.baraat;
+  if (d > (bar ? 45 : 60)){
     const before = lostT; lostT += dt;
     if (Math.floor(before) !== Math.floor(lostT)) toast('Losing it! ' + Math.max(1, Math.ceil(6 - lostT)) + ' s', 'bad', 900);
-    if (lostT >= 6) return finish(false, INDIA ? 'The auto got away with the bag.' : 'The taxi got away.');
+    if (lostT >= 6) return finish(false, bar ? 'The baraat turned a corner and left you behind. Chacha ji is not happy.' : INDIA ? 'The auto got away with the bag.' : 'The taxi got away.');
   } else lostT = Math.max(0, lostT - dt * 2);
 }
 function buildJunctionCops(){
@@ -179,14 +181,14 @@ function plateNo(){
 }
 function issueChallan(node, offence, fixed, noFlash){
   const fine = fixed ?? Math.min(400, 50 * 2 ** (reds - 1)), paid = Math.min(fine, save.coins);
-  save.coins -= paid; fines += paid; persist();
+  save.coins -= paid; fines += paid; persist(); Desi.onChallan();
   $('chTitle').textContent = INDIA ? 'E-CHALLAN · ई-चालान' : 'TRAFFIC CITATION';
   $('chDept').textContent = INDIA ? 'Rang Nagar Traffic Police' : 'Metro City Traffic Department';
   $('chNo').textContent = 'No. ' + (INDIA ? 'RN' : 'MC') + String(Date.now()).slice(-8);
   $('chLoc').textContent = junctionName(node); $('chVeh').textContent = plateNo(); $('chOff').textContent = offence || 'Jumping a red signal';
   $('chSpd').textContent = Math.round(Math.abs(player.v) * 3.6) + ' km/h';
   $('chTime').textContent = new Date().toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' });
-  $('chFine').textContent = fine + ' coins' + (paid < fine ? ' (paid ' + paid + ')' : '');
+  $('chFine').textContent = money(fine) + (paid < fine ? ' (paid ' + money(paid) + ')' : '');
   const el = $('challan'), fl = $('flash');
   el.classList.remove('hidden', 'show'); void el.offsetWidth; el.classList.add('show');
   if (!noFlash){ fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go'); }
@@ -196,7 +198,8 @@ function issueChallan(node, offence, fixed, noFlash){
 function updateMission(dt){
   const L = LEVELS[curLevel];
   timeLeft -= dt;
-  if (L.follow){ if (timeLeft <= 0){ timeLeft = 0; return finish(true); } }
+  if (L.follow || L.tag){ if (timeLeft <= 0){ timeLeft = 0; return finish(true); } }
+  else if (L.shift){ if (timeLeft <= 0){ timeLeft = 0; return finish(duty.earn > 0, 'Shift over and not a single ride. Ghar pe kya bologe?'); } }
   else if (timeLeft <= 0){ timeLeft = 0; return finish(false, "Time's up. Follow the yellow route on the minimap."); }
   if (L.legTime){ legLeft -= dt; if (legLeft <= 0){ legLeft = 0; return finish(false, 'Too slow. The ' + L.fragile + ' went cold.'); } }
   if (L.test && L.speedLimit){ if (Math.abs(player.v) * 3.6 > L.speedLimit + 2){ overT += dt; if (overT > 1.5){ overT = 0; testDeduct(5, 'Too fast'); if (state !== 'play') return; } } else overT = Math.max(0, overT - dt); }
@@ -206,14 +209,16 @@ function updateMission(dt){
   if (inside && !wasInside && hasLight([ni, nj]) && Math.abs(player.v) > 1.5){
     const axis = Math.abs(Math.sin(player.h)) > Math.abs(Math.cos(player.h)) ? 0 : 1;
     if (lightState([ni, nj], axis) === 'r'){
-      reds++; issueChallan([ni, nj]);
+      reds++; issueChallan([ni, nj]); Desi.onRed();
       if (L.test){ testDeduct(30, 'You jumped a red light'); if (state !== 'play') return; }
       if (L.strict) return finish(false, 'You ran a red light. On this job that ends the shift.');
     }
   }
   wasInside = inside;
   if (L.follow){ followTick(dt); return; }
+  if (L.shift || L.tag) return;
   const g = goals[gi]; if (!g) return;
+  if (g.kind === 'hunt'){ $('parkMeter').classList.add('hidden'); return; }
   if (g.kind === 'cp'){
     if (Math.hypot(player.x - g.x, player.z - g.z) < 5) completeGoal();
     $('parkMeter').classList.add('hidden');

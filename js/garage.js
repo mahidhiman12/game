@@ -26,7 +26,7 @@ function shopStep(d){ shopIdx = (shopIdx + d + CARS.length) % CARS.length; rende
 function renderShop(rebuild){
   const c = CARS[shopIdx], owned = save.cars.includes(c.id), using = save.car === c.id;
   $('sName').textContent = c.name; $('sDesc').textContent = c.desc;
-  $('sOwned').textContent = using ? 'IN YOUR GARAGE · DRIVING' : owned ? 'IN YOUR GARAGE' : c.price + ' COINS';
+  $('sOwned').textContent = using ? 'IN YOUR GARAGE · DRIVING' : owned ? 'IN YOUR GARAGE' : INDIA ? '₹' + c.price : c.price + ' COINS';
   $('sOwned').className = 'owned' + (owned ? '' : ' price');
   $('sStats').innerHTML = STAT_DEFS.map(([n, f, t]) => `<div class="stat-row">${n}<span><i style="width:${Math.round(clamp(f(c), .05, 1) * 100)}%"></i></span><b>${t(c)}</b></div>`).join('');
   const act = $('sAction');
@@ -37,7 +37,7 @@ function renderShop(rebuild){
   $('sCoins').textContent = save.coins;
   $('sPaints').innerHTML = PAINTS.map((p, k) => {
     const ownedP = save.paints.includes(k);
-    return `<button class="sw ${k === save.paint ? 'on' : ''}" data-k="${k}" aria-label="${p.name}${ownedP ? '' : ', ' + p.price + ' coins'}"><i style="background:#${p.hex.toString(16).padStart(6, '0')}"></i><small>${ownedP ? '' : p.price}</small></button>`;
+    return `<button class="sw ${k === save.paint ? 'on' : ''}" data-k="${k}" aria-label="${p.name}${ownedP ? '' : ', ' + p.price + ' coins'}"><i style="background:${Desi.paintCss(p)}"></i><small>${ownedP ? '' : p.price}</small></button>`;
   }).join('');
   $('sPaintName').textContent = c.rusty ? 'Old Rusty keeps its rust. Paint applies to your other vehicles.' : PAINTS[save.paint].name;
   if (rebuild){ buildPlayerCar(c.id, save.paint); player.mesh.userData.carId = c.id + '/' + save.paint + '/'; player.mesh.visible = true; }

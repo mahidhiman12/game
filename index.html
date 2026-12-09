@@ -19,7 +19,7 @@
 <canvas id="game"></canvas>
 
 <div id="hud" class="hidden">
-  <div class="mission glass"><div class="m-name" id="mName"></div><div class="m-wx" id="mWx"></div><div class="m-obj" id="mObj"></div><div class="m-steps" id="mSteps"></div></div>
+  <div class="mission glass"><div class="m-name" id="mName"></div><div class="m-wx" id="mWx"></div><div class="m-obj" id="mObj"></div><div class="m-place" id="mPlace"></div><div class="m-steps" id="mSteps"></div></div>
   <div class="timer glass" id="timer">0:00</div>
   <div class="topright">
     <canvas id="map" width="272" height="272" aria-label="Minimap"></canvas>
@@ -71,7 +71,11 @@
   <div class="ch-fine"><span>FINE</span><b id="chFine"></b></div>
   <div class="ch-stamp">ISSUED</div>
 </div>
+<div id="splat" aria-hidden="true"></div>
 <div id="toast"></div>
+<div id="say" class="say glass" role="status" aria-live="polite"></div>
+<div id="rj" class="rj glass" role="status" aria-live="polite"></div>
+<div id="achPop" class="ach-pop glass hidden" role="status" aria-live="polite"></div>
 <div id="count" class="hidden"></div>
 
 <div id="menu" class="overlay">
@@ -85,6 +89,8 @@
       <div class="city-switch" role="group" aria-label="City"><button id="cMetro">Metro</button><button id="cIndia">Rang Nagar · India</button></div>
       <button class="chip-btn primary" id="bFriends">Play with friends</button>
       <button class="chip-btn" id="bGarage">Garage</button>
+      <button class="chip-btn" id="bAch">Achievements</button>
+      <button class="chip-btn" id="bFest">Festival: Auto</button>
       <button class="chip-btn" id="bGfx">Graphics: High</button>
     </div>
     <div class="levels" id="levels"></div>
@@ -97,6 +103,9 @@
       <b>Rang Nagar (India):</b> traffic drives on the left. Watch for autos, bikes weaving through, cows on the roadside, potholes and speed breakers. Cross speed breakers slowly or take damage.<br>
       <b>Bus routes (Rang Nagar):</b> drive the Roadways bus, stop inside the blue zone at each bus stop and wait while passengers board. Tap the radio button to change songs or add your own.<br>
       <b>Police:</b> a naka may flag you down at a junction. Stop inside the yellow box and hand over your papers. Speeding near them, lots of bumps, heavy damage or an old polluting car earn a challan. You can pay or argue (risky). Driving through without stopping costs 150 coins.<br>
+      <b>Horn:</b> honk and autos, bikes and cars ahead pull over to let you pass. Cows don't care. Honking at a red light only annoys the driver ahead.<br>
+      <b>Desi life (Rang Nagar):</b> stop at a purple chai thela (brown dot on the map) for a ₹10 chai that fixes some damage. Pull over for ambulances. Turn on the radio for RJ Bunty. Passengers will tell you exactly what they think of your driving, and smooth driving earns tips. Pick a festival on the menu or let the calendar decide: Diwali lights and fireworks, Holi colours, tiranga bunting.<br>
+      <b>Auto Duty:</b> stop next to a person waving (green on the map) to haggle: take their offer, go by meter, ask for more, or refuse. Long routes, bumps and red lights lower your rating.<br>
       <b>Lights:</b> jump a red light and you get a challan: a fine taken from your coins that doubles each time in a mission. On strict levels it also fails the job. Coins from missions buy cars and paint in the Garage.</p>
     </details>
   </div>
@@ -128,6 +137,21 @@
   </div>
 </div>
 
+<div id="deal" class="overlay hidden police-ov">
+  <div class="panel police-panel" role="dialog" aria-labelledby="dealName">
+    <div class="cop-head"><svg class="cop-badge" viewBox="0 0 44 44" aria-hidden="true"><rect x="2" y="2" width="40" height="40" rx="10" fill="#2f8f2f"/><path d="M9 28l3-10c.4-1.4 1.6-2.4 3-2.4h11c1.6 0 3 .9 3.6 2.4L34 28v4H9z" fill="#f2c20f"/><circle cx="14" cy="32" r="3" fill="#1a1a1a"/><circle cx="30" cy="32" r="3" fill="#1a1a1a"/><path d="M18 9h8l-1 5h-6z" fill="#fff"/></svg><div><b id="dealName"></b><small id="dealSub"></small></div></div>
+    <p class="cop-line" id="dealLine"></p>
+    <div class="row" id="dealBtns"></div>
+  </div>
+</div>
+
+<div id="achOv" class="overlay hidden">
+  <div class="panel" role="dialog" aria-labelledby="achTitle">
+    <div class="mp-head"><h2 id="achTitle">Achievements</h2><button class="navb" id="achClose" aria-label="Close">×</button></div>
+    <ul class="ach-list" id="achList"></ul>
+  </div>
+</div>
+
 <div id="mp" class="overlay hidden">
   <div class="panel mp-panel" role="dialog" aria-labelledby="mpTitle">
     <div class="mp-head"><h2 id="mpTitle">Play with friends</h2><button class="navb" id="mpClose" aria-label="Close">×</button></div>
@@ -142,7 +166,7 @@
       <div class="mp-link"><input id="mpLink" readonly aria-label="Room link"><button class="chip-btn" id="mpCopy">Share link</button></div>
       <ul class="mp-roster" id="mpRoster"></ul>
       <div id="mpHostCtl" class="mp-stack">
-        <div class="mp-modes"><button class="mode on" data-mode="race">Race · 4 checkpoints</button><button class="mode" data-mode="free">Free drive</button></div>
+        <div class="mp-modes"><button class="mode on" data-mode="race">Race · 4 checkpoints</button><button class="mode" data-mode="free">Free drive</button><button class="mode" data-mode="autorace">Auto race · everyone in autos</button><button class="mode" data-mode="tag">Cow Tag · pass the cow</button></div>
         <button class="btn primary" id="mpGo">Start for everyone</button>
       </div>
       <p class="mp-wait hidden" id="mpWait">Waiting for the host to start…</p>
@@ -204,6 +228,7 @@
 <script src="js/game.js"></script>
 <script src="js/garage.js"></script>
 <script src="js/missions.js"></script>
+<script src="js/desi.js"></script>
 <script src="js/hud.js"></script>
 <script src="js/multiplayer.js"></script>
 <script src="js/main.js"></script>

@@ -2,7 +2,12 @@
 
 A free 3D driving game that runs in the browser. Two cities (Metro and Rang Nagar, India), weather,
 police nakas and challans, bus routes with a radio, a garage of cars, autos and bikes, and
-**Play with friends**: race or free-drive with up to 6 people.
+**Play with friends**: race, free-drive, auto race or Cow Tag with up to 6 people.
+
+Rang Nagar also has a desi side: honk and traffic pulls over, talk your way out of challans, passengers who comment
+on your driving in Hinglish, chai stalls, ambulances to make way for, gully cricket, Holi balloons, Diwali fireworks,
+a baraat to escort, a pani puri hunt with no map, dabbas to deliver, Auto Duty (haggle fares, earn tips), a radio RJ,
+festival decorations by date or picked on the menu, Indian paint jobs and achievements.
 
 It is a plain static website: no build step, no server code, no accounts.
 
@@ -50,7 +55,8 @@ vercel --prod   # publish to your production link
 
 1. Open the game, tap **Play with friends**, type your name and tap **Create a room**.
 2. Share the 5-letter code or the link. Friends open the link, or type the code and tap **Join**.
-3. The host picks **Race** or **Free drive** and taps **Start for everyone**.
+3. The host picks **Race**, **Free drive**, **Auto race** or **Cow Tag** and taps **Start for everyone**.
+   In Cow Tag one driver carries a cow on the roof; bump someone to pass it on. Least time with the cow wins.
 
 How it works: browsers connect directly to each other over WebRTC using [PeerJS](https://peerjs.com).
 PeerJS's free public server only introduces the players; game data then goes browser to browser.
@@ -91,6 +97,9 @@ js/                 game code, loaded in this order (classic scripts sharing one
   game.js           physics, collisions, level setup, results
   garage.js         garage, menus, buttons
   missions.js       police, chase, driving test, challans, mission tick
+  desi.js           honk reactions, cop excuses, Hinglish passengers, festivals, chai stalls, radio RJ,
+                    ambulances, gully cricket, Holi, fireworks, baraat, pani puri hunt, dabbas,
+                    Auto Duty, paint-job textures, achievements
   hud.js            route, minimap, camera, HUD
   multiplayer.js    Play with friends
   main.js           main loop and start-up

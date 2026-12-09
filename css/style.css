@@ -96,6 +96,36 @@ body.touch .dash{bottom:auto;top:calc(62px + env(safe-area-inset-top,0px))}
 #toast{position:fixed;left:50%;top:24%;transform:translate(-50%,-50%);font:700 30px/1.1 var(--display);letter-spacing:.06em;text-transform:uppercase;z-index:30;
   text-shadow:0 3px 16px rgba(0,0,0,.6);pointer-events:none;opacity:0;transition:opacity .25s;text-align:center;width:min(90vw,720px);text-wrap:balance}
 #toast.show{opacity:1} #toast.good{color:var(--go)} #toast.bad{color:var(--stop)} #toast.info{color:var(--amber);font-size:22px}
+/* desi: speech bubble, RJ ticker, Holi splats, achievements, rupees */
+.say{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom,0px));transform:translate(-50%,12px);max-width:min(560px,86vw);padding:10px 16px;z-index:28;pointer-events:none;opacity:0;transition:opacity .25s,transform .25s;text-align:center;border-radius:14px}
+.say.show{opacity:1;transform:translate(-50%,0)}
+.say small{display:block;font:700 11px var(--display);letter-spacing:.12em;color:var(--amber);text-transform:uppercase}
+.say b{display:block;font:600 17px/1.3 var(--body)}
+.say i{display:block;font-style:normal;color:var(--muted);font-size:12px;margin-top:2px}
+.rj{position:fixed;left:50%;top:calc(64px + env(safe-area-inset-top,0px));transform:translate(-50%,-8px);max-width:min(520px,80vw);padding:8px 14px;z-index:27;pointer-events:none;opacity:0;transition:opacity .3s,transform .3s;border-color:rgba(255,79,163,.45)}
+.rj.show{opacity:1;transform:translate(-50%,0)}
+.rj small{display:block;font:700 10px var(--display);letter-spacing:.14em;color:#ff7fbf}
+.rj span{display:block;font-size:14px;line-height:1.35}
+.rj i{display:block;font-style:normal;color:var(--muted);font-size:11px;margin-top:2px}
+#splat{position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden}
+#splat i{position:absolute;border-radius:50%;opacity:.88;filter:blur(1px);transition:opacity 4s ease-in}
+#splat i.fade{opacity:0}
+.ach-pop{position:fixed;right:16px;bottom:calc(150px + env(safe-area-inset-bottom,0px));z-index:31;padding:12px 16px;width:min(320px,80vw);pointer-events:none;opacity:0;transform:translateX(20px);transition:opacity .35s,transform .35s;border-color:rgba(246,180,44,.6)}
+.ach-pop.show{opacity:1;transform:none}
+.ach-pop small{display:block;font:700 10px var(--display);letter-spacing:.14em;color:var(--amber)}
+.ach-pop b{display:block;font:700 18px var(--display);margin-top:2px}
+.ach-pop span{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.ach-list{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ach-list li{padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.03);opacity:.55}
+.ach-list li.on{opacity:1;border-color:rgba(246,180,44,.55);background:rgba(246,180,44,.08)}
+.ach-list li b{display:block;font:700 14px var(--display)}
+.ach-list li.on b::before{content:"★ ";color:var(--amber)}
+.ach-list li span{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.m-place{font:600 11px var(--body);color:#ffb86b;margin-top:2px}
+.m-place:empty{display:none}
+.lvl .tags b.fest{background:#5a2a12;color:#ffc58a}
+body.india .coins::before{content:"₹";width:auto;height:auto;background:none;box-shadow:none;font:700 17px var(--body);color:var(--amber)}
+@media (max-width:620px){.ach-list{grid-template-columns:1fr}.say b{font-size:15px}}
 #count{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);font:700 96px/1 var(--display);color:var(--amber);text-shadow:0 6px 30px rgba(0,0,0,.6);pointer-events:none}
 
 /* overlays */

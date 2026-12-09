@@ -49,12 +49,14 @@ function carGeos(type){
 function makeCar(o){
   const C = carGeos(o.body), t = C.t, L = t.len / 2, ax = L - .85;
   const outer = new THREE.Group(), g = new THREE.Group(); g.rotation.y = -Math.PI / 2; outer.add(g);
-  const paintM = o.rusty ? rustMat() : o.kind === 'player' ? playerPaint(o.color, o.metal) : trafficPaint(o.color);
+  let paintM = o.rusty ? rustMat() : o.kind === 'player' ? playerPaint(o.color, o.metal) : trafficPaint(o.color);
+  if (o.art && !o.rusty){ paintM = o.kind === 'player' ? playerPaint(0xffffff, o.metal) : std(0xffffff, .4, .3); paintM.map = Desi.desiArt(o.art); paintM.needsUpdate = true; }
+  const roofM = o.roof != null && !o.rusty ? (o.kind === 'player' ? playerPaint(o.roof, o.metal) : trafficPaint(o.roof)) : paintM;
   const add = (geo, mat, shadow) => { const m = new THREE.Mesh(geo, mat); m.castShadow = HIGH && !!shadow; g.add(m); return m; };
   const body = add(C.body, paintM, true); body.receiveShadow = HIGH;
   add(C.glass, M.glass, o.kind !== 'parked');
   const box = (mat, sx, sy, sz, x, y, z) => { const m = new THREE.Mesh(G.box, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); g.add(m); return m; };
-  box(paintM, Math.abs(t.roofF - t.roofR) * .94, .05, 1.4, (t.roofF + t.roofR) / 2, t.roofH + .02, 0);
+  box(roofM, Math.abs(t.roofF - t.roofR) * .94, .05, 1.4, (t.roofF + t.roofR) / 2, t.roofH + .02, 0);
   if (o.kind !== 'parked'){
     box(M.trim, .09, t.roofH - t.belt, 1.5, (t.roofF + t.roofR) / 2 - .05, (t.roofH + t.belt) / 2, 0);
     box(M.grille, .05, .16, .9, L + .03, t.clear + .27, 0);

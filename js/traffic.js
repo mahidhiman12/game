@@ -32,9 +32,11 @@ function updateCows(dt){
   for (const cw of cows){
     cw.t -= dt;
     if (cw.t <= 0){ cw.t = 2 + Math.random() * 5; cw.vt = Math.random() < .5 ? 0 : (Math.random() < .5 ? -1 : 1) * .35; }
-    cw.vel = approach(cw.vel, cw.vt, .3 * dt); cw.s += cw.vel * dt;
+    // firecrackers scare cows into the road for a few seconds (desi.js sets cw.scare)
+    if (cw.scare > 0){ cw.scare -= dt; cw.lo = approach(cw.lo || 0, -2.6, 2.2 * dt); if (cw.scare <= 0) cw.vt = 0; } else if (cw.lo) cw.lo = approach(cw.lo, 0, .8 * dt);
+    cw.vel = approach(cw.vel, cw.vt, (cw.scare > 0 ? 2 : .3) * dt); cw.s += cw.vel * dt;
     if (cw.s < 6 || cw.s > cw.lg.len - 6){ cw.s = clamp(cw.s, 6, cw.lg.len - 6); cw.vt = cw.vel = 0; }
-    cw.x = cw.lg.sx + cw.lg.dx * cw.s + cw.lg.rx * SIDE * 2.6; cw.z = cw.lg.sz + cw.lg.dz * cw.s + cw.lg.rz * SIDE * 2.6;
+    const co = 2.6 + (cw.lo || 0); cw.x = cw.lg.sx + cw.lg.dx * cw.s + cw.lg.rx * SIDE * co; cw.z = cw.lg.sz + cw.lg.dz * cw.s + cw.lg.rz * SIDE * co;
     if (Math.abs(cw.vel) > .05) cw.h = Math.atan2(cw.lg.dx, cw.lg.dz) + (cw.vel < 0 ? Math.PI : 0);
     cw.v = Math.abs(cw.vel);
     cw.mesh.position.set(cw.x, 0, cw.z); cw.mesh.rotation.y = cw.h;
@@ -60,7 +62,7 @@ function roadHazards(dt){
   for (const h of POTHOLES){
     if (h.cool > 0){ h.cool -= dt; continue; }
     if ((p.x - h.x) ** 2 + (p.z - h.z) ** 2 < (h.r + .5) ** 2 && sp > 4){
-      h.cool = 1.5; cam.shake = Math.max(cam.shake, clamp(sp / 40, .08, .3)); p.v *= .92; Sound.burst(.18, 220, .35, 3);
+      h.cool = 1.5; cam.shake = Math.max(cam.shake, clamp(sp / 40, .08, .3)); p.v *= .92; Sound.burst(.18, 220, .35, 3); Desi.onPothole(sp);
       { const LL = LEVELS[curLevel]; if (LL.fragile && sp * 3.6 > 15) return finish(false, cargoRuined(LL)); if (LL.test && sp * 3.6 > 20) testDeduct(5, 'Pothole too fast'); if (state !== 'play') return; }
       if (sp > 12) toast(curWx === 'rain' || curWx === 'storm' ? 'Splash! Pothole' : 'Pothole!', 'bad', 900);
     }
@@ -71,7 +73,7 @@ function roadHazards(dt){
 }
 function bumpHit(sp){
   const kmh = sp * 3.6, L = LEVELS[curLevel];
-  Sound.burst(.25, 180, clamp(kmh / 60, .2, .6), 2.5);
+  Sound.burst(.25, 180, clamp(kmh / 60, .2, .6), 2.5); Desi.onBreaker(kmh);
   if (L.fragile && kmh > 20) return finish(false, cargoRuined(L));
   if (L.test && kmh > 20){ testDeduct(10, 'Speed breaker too fast'); if (state !== 'play') return; }
   if (L.comfort && kmh > 20) toast('Passengers: slow down at the breakers!', 'bad', 1300);
@@ -89,7 +91,7 @@ function updateTraffic(c, dt){
   if (c.mode === 'turn'){ if (c.turning) desired = 5.5 * Math.min(1, wxSlow + .1); }
   else {
     const remain = c.lg.len - c.s; if (c.nextTurn && remain < 16) desired = Math.min(desired, 5.5 + remain * .4);
-    if (hasLight(c.b)){
+    if (hasLight(c.b) && !c.amb){
       const ls = lightState(c.b, c.lg.dx !== 0 ? 0 : 1), stopAt = c.lg.len - 3.6 - (c.half || 2.1) - c.s;
       if (ls !== 'g' && stopAt > -.4 && (ls === 'r' || stopAt > 4)) desired = Math.min(desired, Math.max(0, stopAt - .2) * .9);
     }
@@ -102,19 +104,23 @@ function updateTraffic(c, dt){
     if (ah <= 0 || ah > 18) return;
     if (Math.abs(vx * fz - vz * fx) < ((c.kind === 'bike' || o.kind === 'bike') ? 1.25 : 2.0) && ah < block){ block = ah; blocker = o; }
   };
-  if (!(c.ghost > 0)) for (const o of traffic) if (o !== c) check(o);
-  if (state !== 'menu' && state !== 'shop') check(player);
+  if (!(c.ghost > 0)){ for (const o of traffic) if (o !== c) check(o); for (const o of tobs) check(o); }
+  if (state !== 'menu' && state !== 'shop' && !c.noPlayer) check(player);
   if (blocker) desired = Math.min(desired, Math.max(0, (block - (c.half || 2.1) - (blocker.half || 2.1) - 2.3) * 1.3));
+  c.blk = blocker;
   if (c.stun > 0){ c.stun -= dt; desired = 0; }
   const jam = blocker && blocker !== player && (c.mode === 'turn' || blocker.mode === 'turn');
   if (c.v < .3 && block < 10 && jam) c.wait += dt; else c.wait = 0;
   if (blocker === player && c.v < .5){ c.hw = (c.hw || 0) + dt; if (c.hw > (INDIA ? 1.2 : 2.5)){ c.hw = INDIA ? -1.5 : -4; Sound.honk(c.kind || 'car', clamp(1 - Math.hypot(c.x - player.x, c.z - player.z) / 50, .15, 1)); } } else c.hw = 0;
   if (c.wait > 4.5){ c.ghost = 2.5; c.wait = 0; }
   if (c.ghost > 0) c.ghost -= dt;
-  if (c.kind === 'bike' || c.kind === 'auto'){
+  // honked at: pull toward the curb and slow down so the player can pass (desi.js sets yieldT); ambulances squeeze past
+  if (c.yieldT > 0){ c.yieldT -= dt; c.latT = c.kind === 'bike' ? 1.5 : c.kind === 'auto' ? 1.25 : c.kind === 'car' ? 1.05 : .6; desired = Math.min(desired, c.cruise * .55); }
+  else if (c.amb) c.latT = c.ambLat || 0;
+  else if (c.kind === 'bike' || c.kind === 'auto'){
     c.latTimer -= dt; if (c.latTimer <= 0){ c.latTimer = 1.5 + Math.random() * 3; c.latT = c.kind === 'bike' ? -1.1 + Math.random() * 2.4 : -.5 + Math.random() * 1.2; }
-    if (c.mode !== 'lane' || c.lg.len - c.s < 14) c.latT = 0; c.lat = approach(c.lat, c.latT, 1.1 * dt);
-  }
+  } else c.latT = 0;
+  if (c.mode !== 'lane' || c.lg.len - c.s < 14) c.latT = 0; c.lat = approach(c.lat || 0, c.latT || 0, 1.1 * dt);
   c.braking = desired < c.v - .4 || (c.v < .4 && desired < .4);
   const acc = desired > c.v ? 3.2 : 10 * Math.max(.6, wxSlow);
   c.v += clamp(desired - c.v, -acc * dt, acc * dt);

@@ -80,7 +80,7 @@ function collide(){
       const [ax, az] = circ(p, a), bx = o.x + Math.sin(o.h) * oo[b], bz = o.z + Math.cos(o.h) * oo[b];
       const dx = ax - bx, dz = az - bz, d = Math.hypot(dx, dz);
       if (d >= pc + ocr || d < 1e-5) continue;
-      if (o.cow) hitWhat = 'cow'; if (o.cop) hitWhat = 'cop';
+      if (o.cow) hitWhat = 'cow'; if (o.cop) hitWhat = 'cop'; if (o.remoteId) MP.bump(o.remoteId);
       const nx = dx / d, nz = dz / d, push = pc + ocr - d;
       p.x += nx * push; p.z += nz * push;
       const rel = -((fx * p.v - Math.sin(o.h) * o.v) * nx + (fz * p.v - Math.cos(o.h) * o.v) * nz);
@@ -99,11 +99,13 @@ function registerHit(pow, what){
   cam.shake = clamp(pow / 10, .15, .6);
   Sound.crash(pow);
   const L = LEVELS[curLevel];
+  Desi.onHit(what);
   if (what === 'cop') issueChallan(police ? police.b : [1, 1], 'Hitting a police officer', 300, true);
   if (L.test){ testDeduct(15, what === 'cow' ? 'You hit a cow' : what === 'cop' ? 'You hit a police officer' : 'You hit something'); if (state !== 'play') return; }
   if (L.fragile) return finish(false, cargoRuined(L));
   if (L.noCrash) return finish(false, what === 'cow' ? 'You hit a cow. This job needs a clean run.' : 'You bumped into something. This job needs a clean run.');
   if (damage >= 100) return finish(false, 'The car is wrecked.');
+  if (L.maxHits){ if (hits >= L.maxHits) return finish(false, L.hitMsg || 'Too many bumps.'); toast('Careful! Bump ' + hits + ' of ' + L.maxHits, 'bad', 1500); return; }
   if (L.comfort && damage >= 50) return finish(false, 'Passengers complained about the rough ride.');
   if (what !== 'cop') toast((what === 'cow' ? 'You hit a cow! +' : 'Bump! +') + Math.round(add) + '% damage', 'bad');
 }
@@ -114,7 +116,7 @@ function registerHit(pow, what){
 function startLevel(idx){
   curLevel = idx; const L = LEVELS[idx], r = rng(1000 + idx * 77);
   const veh = L.vehicle || null, tag = save.car + '/' + save.paint + '/' + (veh || '');
-  drive = veh === 'bus' ? BUS_STATS : car();
+  drive = veh === 'bus' ? BUS_STATS : veh === 'auto' ? carById('auto') : car();
   if (player.mesh.userData.carId !== tag){ buildPlayerCar(save.car, save.paint, veh); player.mesh.userData.carId = tag; }
   const st = randomLane(r);
   const s0 = 8 + (MP.active ? MP.slot : 0) * 7; player.x = st.lg.sx + st.lg.dx * s0; player.z = st.lg.sz + st.lg.dz * s0; player.h = Math.atan2(st.lg.dx, st.lg.dz);
@@ -153,6 +155,8 @@ function startLevel(idx){
       const cx = mx + lg.rx * SIDE * 1.2, cz = mz + lg.rz * SIDE * 1.2;
       goals.push({ kind:'stop', final:kind === 'stand', x:cx, z:cz, h, w:3.4, l:12, tolLat:1.8, tolLon:3.8, lg, mx, mz, pax:kind === 'stand' ? 0 : 3 + (r() * 5 | 0), hold:0, bt:0, boarding:false, people:[], rx:cx, rz:cz });
       px = cx; pz = cz;
+    } else if (kind === 'hunt'){
+      const hs = Desi.huntSpot(r, px, pz); goals.push(hs); px = hs.x; pz = hs.z;
     } else {
       let lot = lots[0];
       for (let t = 0; t < 50; t++){ lot = lots[Math.floor(r() * lots.length)]; const b = lot.block; if (Math.abs((b.x0 + b.x1) / 2 - px) + Math.abs((b.z0 + b.z1) / 2 - pz) > 1.6 * P) break; }
@@ -176,6 +180,7 @@ function startLevel(idx){
   if (L.follow){ followTarget = addTarget(st, 30); goals = [{ kind:'follow', x:followTarget.x, z:followTarget.z }]; }
   setEnvironment(L.tod || 'day', L.wx || 'clear');
   reds = 0; fines = 0; wasInside = true; hintCool = 0;
+  Desi.levelStart(L, r);
   clearPolice(); policeCool = 6 + Math.random() * 6; policeCount = 0; policeTry = ''; lastCheckHits = 0; $('police').classList.add('hidden');
   testScore = 100; overT = 0; legLeft = L.legTime || 0; lostT = 0; $('challan').classList.add('hidden'); $('challan').classList.remove('show');
   gi = 0; timeLeft = L.time; hits = 0; damage = 0; fuel = L.fuel ?? null; parkHold = 0; hitCool = 0; routeT = 0;
@@ -193,7 +198,7 @@ function startLevel(idx){
 function renderSteps(){ $('mSteps').innerHTML = goals.map((g, k) => `<i class="${k < gi ? 'done' : k === gi ? 'now' : ''}"></i>`).join(''); }
 function showGoal(){
   const g = goals[gi];
-  beacon.visible = !!g; bay.visible = !!g && (g.kind === 'park' || g.kind === 'stop');
+  beacon.visible = !!g && !g.hidden; bay.visible = !!g && (g.kind === 'park' || g.kind === 'stop');
   if (!g){ bayArrow.visible = false; return; }
   beacon.position.set(g.x, 0, g.z);
   const s = g.kind === 'park' || g.kind === 'follow' ? .55 : 1; beacon.scale.set(s, g.kind === 'park' ? .6 : 1, s);
@@ -202,20 +207,23 @@ function showGoal(){
 }
 function completeGoal(){
   gi++; renderSteps(); Sound.chime(); legLeft = LEVELS[curLevel].legTime || 0;
+  const gt = Desi.onGoal(goals[gi - 1]);
   if (gi >= goals.length) return finish(true);
-  toast(goals[gi - 1].kind === 'cp' ? 'Checkpoint!' : goals[gi - 1].kind === 'stop' ? 'All aboard! Next stop' : 'Parked!', 'good');
+  toast(gt || (goals[gi - 1].kind === 'cp' ? 'Checkpoint!' : goals[gi - 1].kind === 'stop' ? 'All aboard! Next stop' : 'Parked!'), 'good');
   showGoal(); routeT = 0;
 }
 function finish(ok, reason){
   if (state === 'result') return;
   const L = LEVELS[curLevel];
   state = 'result'; $('parkMeter').classList.add('hidden'); $('count').classList.add('hidden'); Sound.skid(0);
-  let stars = 0, coins = 0;
+  Desi.onFinish(ok, L);
+  let stars = 0, coins = 0, dov = {};
   if (ok){
     stars = 1 + (timeLeft / L.time > .3 ? 1 : 0) + ((fuel !== null ? fuel / L.fuel > .2 : hits === 0 && reds === 0) ? 1 : 0);
     if (L.test) stars = testScore >= 95 ? 3 : testScore >= 85 ? 2 : 1;
     if (L.follow) stars = 1 + (hits === 0 ? 1 : 0) + (reds === 0 ? 1 : 0);
     coins = 30 + stars * 40 + (L.wx === 'rain' || L.wx === 'storm' || L.wx === 'fog' ? 30 : 0) + (L.tod === 'night' ? 20 : 0) + (L.vehicle === 'bus' ? busTotal * 5 : 0);
+    dov = Desi.result(true, L, stars, coins) || {}; if (dov.stars != null) stars = dov.stars; if (dov.coins != null) coins = dov.coins;
     prog().stars[curLevel] = Math.max(prog().stars[curLevel] || 0, stars);
     if (L.unlockAt == null) prog().unlocked = Math.max(prog().unlocked, Math.min(BASE_LEVELS, curLevel + 2));
     save.coins += coins; persist();
@@ -223,13 +231,13 @@ function finish(ok, reason){
   } else { Sound.fail(); toast(reason.split('.')[0], 'bad', 1600); }
   $('rTitle').textContent = ok ? 'Mission complete' : 'Mission failed';
   $('rTitle').className = ok ? 'ok' : 'no';
-  $('rReason').textContent = ok ? (L.test ? 'You passed with ' + testScore + ' points. Licence approved!' : L.follow ? (INDIA ? 'You stayed on the auto. The bag is back with its owner.' : 'You never lost the taxi.') : stars === 3 ? 'Perfect run.' : stars === 2 ? 'Nice driving.' : 'Done. Go faster and cleaner for more stars.') + ' You earned ' + coins + ' coins.' + (fines ? ' Challans cost you ' + fines + '.' : '') : reason + (fines ? ' Challans cost you ' + fines + ' coins.' : '');
+  $('rReason').textContent = ok ? (dov.reason || (L.test ? 'You passed with ' + testScore + ' points. Licence approved!' : L.follow ? (INDIA ? 'You stayed on the auto. The bag is back with its owner.' : 'You never lost the taxi.') : stars === 3 ? 'Perfect run.' : stars === 2 ? 'Nice driving.' : 'Done. Go faster and cleaner for more stars.')) + (dov.tip || '') + ' You earned ' + money(coins) + '.' + (fines ? ' Challans cost you ' + money(fines) + '.' : '') : reason + (fines ? ' Challans cost you ' + money(fines) + '.' : '');
   $('rStars').innerHTML = '★'.repeat(stars) + '<s>' + '★'.repeat(3 - stars) + '</s>';
   const stat = (k, v) => `<div><small>${k}</small><b>${v}</b></div>`;
   $('rStats').innerHTML = stat('TIME LEFT', fmt(Math.max(0, timeLeft))) + stat('BUMPS', hits) + stat('CHALLANS', reds ? reds + ' · −' + fines : '0') + (L.test ? stat('SCORE', testScore) : fuel !== null ? stat('FUEL LEFT', Math.round(fuel / L.fuel * 100) + '%') : stat('DAMAGE', Math.round(damage) + '%'));
   const hasNext = curLevel + 1 < LEVELS.length && isUnlocked(curLevel + 1);
   $('rNext').classList.toggle('hidden', !hasNext); $('rRetry').classList.toggle('primary', !hasNext);
-  if (MP.active && (L.race || L.free)){ $('rNext').classList.add('hidden'); $('rRetry').classList.add('hidden'); $('rMenu').textContent = 'Back to room'; } else { $('rRetry').classList.remove('hidden'); $('rMenu').textContent = 'Levels'; }
+  if (MP.active && (L.race || L.free || L.tag)){ $('rNext').classList.add('hidden'); $('rRetry').classList.add('hidden'); $('rMenu').textContent = 'Back to room'; } else { $('rRetry').classList.remove('hidden'); $('rMenu').textContent = 'Levels'; }
   MP.onResult(ok, L);
   setTimeout(() => { if (state === 'result') $('result').classList.remove('hidden'); }, 1100);
 }
@@ -249,6 +257,15 @@ function tags(L){
   if (L.test) t.push('<b>Exam</b>');
   if (L.bumpStrict) t.push('<b>Speed breakers</b>');
   if (L.fuel) t.push('<b>Fuel</b>');
+  if (L.fest) t.push(`<b class="fest">${FESTS[L.fest].name}</b>`);
+  if (L.shift) t.push('<b class="fest">Auto · Haggle</b>');
+  if (L.baraat) t.push('<b class="fest">Baraat</b>');
+  if (L.holi) t.push('<b>Balloons</b>');
+  if (L.gully) t.push('<b>Cricket</b>');
+  if (L.amb) t.push('<b>Ambulance</b>');
+  if (L.goals.includes('hunt')) t.push('<b>No map</b>');
+  if (L.dabba) t.push('<b>Dabbas</b>');
+  if (L.maxHits) t.push('<b>' + L.maxHits + ' bumps max</b>');
   return t.join('');
 }
 function openMenu(){
@@ -267,5 +284,6 @@ function openMenu(){
   $('menu').classList.remove('hidden');
   if (!traffic.length) spawnTraffic(26, -999, -999);
   if (INDIA && !cows.length) spawnCows(10, Math.random);
+  Desi.menu();
 }
 

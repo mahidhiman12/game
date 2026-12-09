@@ -29,7 +29,7 @@ function nodeToward(x, z, tx, tz){
   return best;
 }
 function updateRoute(){
-  const g = goals[gi]; if (!g){ routePath = []; return; }
+  const g = goals[gi]; if (!g || g.hidden){ routePath = []; return; }
   const tx = g.rx ?? g.x, tz = g.rz ?? g.z;
   routePath = bfs(nodeToward(player.x, player.z, tx, tz), nearestNode(tx, tz));
   routePath.push([g.x, g.z]);
@@ -50,9 +50,9 @@ function drawMap(t){
   if (routePath.length){ c.strokeStyle = '#f6b42c'; c.lineWidth = 4.5; c.lineJoin = 'round'; c.lineCap = 'round'; c.beginPath(); c.moveTo(player.x, player.z); for (const [x, z] of routePath) c.lineTo(x, z); c.stroke(); }
   c.fillStyle = '#e7ecf2'; for (const o of traffic){ c.beginPath(); c.arc(o.x, o.z, 2.2, 0, 7); c.fill(); }
   c.fillStyle = '#d9b27a'; for (const o of cows){ c.beginPath(); c.arc(o.x, o.z, 2, 0, 7); c.fill(); }
-  MP.drawMap(c);
+  MP.drawMap(c); Desi.drawMap(c);
   const g = goals[gi];
-  if (g){ c.fillStyle = '#f6b42c'; c.beginPath(); c.arc(g.x, g.z, 6 + Math.sin(t / 180) * 2, 0, 7); c.fill(); c.strokeStyle = '#1d1300'; c.lineWidth = 2; c.stroke(); }
+  if (g && !g.hidden){ c.fillStyle = '#f6b42c'; c.beginPath(); c.arc(g.x, g.z, 6 + Math.sin(t / 180) * 2, 0, 7); c.fill(); c.strokeStyle = '#1d1300'; c.lineWidth = 2; c.stroke(); }
   c.restore();
   c.save(); c.translate(S / 2, S / 2); c.fillStyle = '#e4572e'; c.strokeStyle = '#fff'; c.lineWidth = 2;
   c.beginPath(); c.moveTo(0, -11); c.lineTo(8, 9); c.lineTo(0, 4); c.lineTo(-8, 9); c.closePath(); c.fill(); c.stroke(); c.restore();
@@ -122,6 +122,7 @@ function updateHud(){
       $('mObj').textContent = d > 18 ? `${nm} · ${d} m` : g.style === 'backin' ? 'Back in with the nose toward the arrow, then P' : g.style === 'parallel' ? 'Slide in along the curb, then P' : 'Stop inside the bay, then P';
     }
   } else $('mObj').textContent = L.free ? 'Free drive · ' + MP.count() + ' in the room' : 'All done!';
+  const dtx = Desi.objText(g, L); if (dtx) $('mObj').textContent = dtx;
   if (L.test && state !== 'result') $('mObj').textContent += ' · Score ' + testScore;
 }
 
