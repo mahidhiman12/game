@@ -506,7 +506,7 @@ function ambTick(dt){
     }
     if (a.age > 70 || (a.done && d > 90) || (!a.close && a.age > 25 && d > 130)) removeAmb(a);
   }
-  setSiren(state === 'paused' ? 0 : loud);
+  setSiren(state === 'paused' || state === 'police' ? 0 : Math.max(loud, Roam.siren()));
 }
 
 // =====================================================================

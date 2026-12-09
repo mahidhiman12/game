@@ -15,7 +15,7 @@ function frame(now){
   if (state !== 'paused'){
     readInput(dt); worldT += dt; updateLights();
     if (state === 'countdown' || state === 'play' || state === 'result'){
-      for (let s = 0; s < 2; s++){ gas = updatePlayer(dt / 2); collide(); }
+      for (let s = 0; s < 2; s++){ if (Foot.on){ gas = Foot.step(dt / 2); continue; } gas = updatePlayer(dt / 2); collide(); }
       if (state === 'result') player.v *= Math.pow(.2, dt);
       Sound.skid(state === 'play' ? player.skid : 0);
       if (drive.rusty && state === 'play' && lastGas && !gas && player.rpm > 3000 && Math.random() < .6){ Sound.burst(.07, 1500, .35, 5); cam.shake = Math.max(cam.shake, .05); }
@@ -24,7 +24,7 @@ function frame(now){
     for (const c of traffic){ updateTraffic(c, dt); syncCar(c, dt); }
     if (INDIA){ updateCows(dt); ambientHonk(dt); }
     if (state === 'shop'){ player.v = 0; player.braking = false; }
-    syncCar(player, dt, player.steerVis);
+    if (!Foot.on) syncCar(player, dt, player.steerVis);
     player.mesh.position.y = player.bob || 0;
     player.mesh.rotation.z = player.kind === 'bike' && state !== 'shop' ? clamp(-(player.yaw || 0) * Math.abs(player.v) * .07, -.45, .45) : 0;
     if (hitCool > 0) hitCool -= dt;
@@ -45,7 +45,7 @@ function frame(now){
   }
   const eKind = state === 'shop' || state === 'menu' ? 'none' : player.kind === 'car' ? (drive.ev ? 'ev' : drive.rusty ? 'rusty' : 'car') : player.kind;
   Sound.engine(player.rpm || 800, gas, state === 'play' || state === 'countdown', eKind);
-  MP.update(dt); Desi.frame(state === 'paused' ? 0 : dt); Life.frame(state === 'paused' ? 0 : dt);
+  MP.update(dt); Desi.frame(state === 'paused' ? 0 : dt); Life.frame(state === 'paused' ? 0 : dt); Foot.frame(state === 'paused' ? 0 : dt);
   updateCamera(dt); if (window.__camHold){ camera.position.copy(__camHold.p); camera.lookAt(__camHold.t); } // test hook: hold a fixed shot
   updateWeather(state === 'paused' ? 0 : dt); updateLampLights(dt); updateCarGlows(); updateHud(); drawMap(now);
   Post.render();

@@ -79,6 +79,18 @@ Limits to know about:
   (positions and names only). For a busy public game, run your own broker and put it first in `BROKERS`.
 - If the host's tab is closed, guests are told within about 8 seconds.
 
+## Free Roam (Rang Nagar)
+
+Pick **Rang Nagar · India** and tap **Free Roam** on the menu. The whole city is open, with no level timer.
+
+- **Jobs:** press **J** (or tap the phone button) for work, or wait for a call. Answer with **Y** or **N**. Honest jobs are parcel deliveries and sawari pickups, paid on arrival, less for bumps.
+- **Challans pile up.** Red lights, nakas you drive through and crashes add to *Challans due* instead of being paid on the spot. Pay them at **Kotwali Thana** (blue **P** on the minimap). Owing ₹1500 or more makes you wanted.
+- **Wanted stars and chases.** Breaking rules adds stars. More stars bring more police: bikes first, PCR jeeps from 3 stars. Stay out of their sight to lose them one star at a time; parking still in a parking lot works faster. If a police unit pulls up beside you while you're stopped, you're busted: pay the fine or try "chai-paani".
+- **Jugaad Garage** (orange **G**): repaint and change plates to drop all stars (when no cop is close), or repair damage.
+- **Pappu Bhai's Godown** (purple **H**): shady jobs. You only drive: pick up his boys, wait outside the shop while they grab the goods, then escape and bring the loot to the godown once the police have lost you. Bigger jobs unlock as you go and bring more stars. Getting busted loses the loot.
+- **On foot:** stop and press **F** to get out (or tap the button), walk with the arrow keys or the pedals and wheel, press **F** near your car to get back in. Shops with a yellow **₹** sign (also on the minimap) can be held up: walk up and press **T**. The shopkeeper fills the bag while the alarm rings, and the police are already on the way, so run back to your car and lose them. The cash only becomes yours once they've lost you; get busted and it's confiscated.
+- Money, dues and your record (honest vs badnaam) are saved between sessions.
+
 ## Folder layout
 
 ```
@@ -111,6 +123,8 @@ js/                 game code, loaded in this order (classic scripts sharing one
                     ambulances, gully cricket, Holi, fireworks, baraat, pani puri hunt, dabbas,
                     Auto Duty, paint-job textures, achievements
   jaam.js           traffic jams, rerouting around them, the reach-on-time missions
+  roam.js           Free Roam: jobs, challan dues, wanted stars, police chases, thana, garage and Pappu Bhai's jobs
+  onfoot.js         Free Roam on foot: getting out of the car, walking, shop hold-ups
   humans.js         jointed, skinned people with Indian clothing and walk/idle animation
   streetlife.js     parked scooters and bikes, handcarts and clutter, people walking on the footpaths
   hud.js            route, minimap, camera, HUD

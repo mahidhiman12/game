@@ -126,6 +126,9 @@ LEVELS.push(
   { name:'Cow Tag', desc:'One driver carries the cow. Bump another driver to pass it on. Whoever carries it the least wins.', goals:[], time:180, traffic:12, cows:4, police:0, tag:true, hidden:true, unlockAt:-1 },
   { name:'Auto Race', desc:'Everyone in an auto. Four checkpoints, first one home wins.', goals:['cp','cp','cp','cp'], time:300, traffic:16, cows:4, police:0, race:true, vehicle:'auto', hidden:true, unlockAt:-1 });
 const RACE_LEVEL = LEVELS.length - 4, FREE_LEVEL = LEVELS.length - 3, TAG_LEVEL = LEVELS.length - 2, AUTORACE_LEVEL = LEVELS.length - 1;
+// Free Roam (Rang Nagar only): the open city with jobs, dues, wanted stars and police chases (roam.js)
+if (INDIA) LEVELS.push({ name:'Free Roam', desc:'The whole city is yours. Take jobs, pay your challans, or work for Pappu Bhai and outrun the police.', goals:[], time:99999, traffic:30, cows:9, police:.35, policeMax:99, jaam:{ n:2, every:75, max:3 }, roam:true, hidden:true, unlockAt:-1 });
+const ROAM_LEVEL = LEVELS.findIndex(l => l.roam);
 
 // =====================================================================
 // save

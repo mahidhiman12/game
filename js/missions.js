@@ -86,7 +86,7 @@ function updatePolice(dt){
   const inZone = ps > pc.so - 14.5 && ps < pc.so - 2.5;
   if (inZone && Math.abs(p.v) < .4) pc.stopT += dt; else pc.stopT = 0;
   if (inZone){ $('parkMeter').classList.remove('hidden'); $('pmText').textContent = 'STOP FOR POLICE'; $('parkFill').style.width = clamp(pc.stopT / .7, 0, 1) * 100 + '%'; }
-  if (pc.stopT >= .7){ $('parkMeter').classList.add('hidden'); openPoliceDialog(); return; }
+  if (pc.stopT >= .7){ $('parkMeter').classList.add('hidden'); if (Roam.onNaka()) return; openPoliceDialog(); return; }
   if (ps > pc.so - .5 && Math.abs(p.v) > 1.5) evadePolice();
 }
 function evadePolice(){
@@ -181,8 +181,8 @@ function plateNo(){
   return INDIA ? `RN 0${h % 9 + 1} ${'ABCDEFGH'[h % 8]} ${1000 + h % 9000}` : `MC ${1000 + h % 9000}-${'KLMNPRST'[h % 8]}`;
 }
 function issueChallan(node, offence, fixed, noFlash){
-  const fine = fixed ?? Math.min(400, 50 * 2 ** (reds - 1)), paid = Math.min(fine, save.coins);
-  save.coins -= paid; fines += paid; persist(); Desi.onChallan();
+  const fine = fixed ?? Math.min(400, 50 * 2 ** (reds - 1)), roam = Roam.active(), paid = roam ? 0 : Math.min(fine, save.coins);
+  save.coins -= paid; fines += paid; persist(); Desi.onChallan(); if (roam) Roam.onChallan(fine, offence);
   $('chTitle').textContent = INDIA ? 'E-CHALLAN · ई-चालान' : 'TRAFFIC CITATION';
   $('chDept').textContent = INDIA ? 'Rang Nagar Traffic Police' : 'Metro City Traffic Department';
   $('chNo').textContent = 'No. ' + (INDIA ? 'RN' : 'MC') + String(Date.now()).slice(-8);
@@ -198,6 +198,7 @@ function issueChallan(node, offence, fixed, noFlash){
 }
 function updateMission(dt){
   const L = LEVELS[curLevel];
+  if (L.roam) timeLeft = 99999;
   timeLeft -= dt;
   if (L.follow || L.tag){ if (timeLeft <= 0){ timeLeft = 0; return finish(true); } }
   else if (L.shift){ if (timeLeft <= 0){ timeLeft = 0; return finish(duty.earn > 0, 'Shift over and not a single ride. Ghar pe kya bologe?'); } }
@@ -216,6 +217,7 @@ function updateMission(dt){
     }
   }
   wasInside = inside;
+  if (L.roam){ Roam.update(dt); return; }
   if (L.follow){ followTick(dt); return; }
   if (L.shift || L.tag) return;
   const g = goals[gi]; if (!g) return;

@@ -262,3 +262,28 @@ input{font:inherit;color:inherit;user-select:text;-webkit-user-select:text;touch
 .mp-stand:empty,#rStand:empty{display:none}
 #rStand{margin:0 0 14px}
 #rStand p{margin:6px 0 0;color:var(--muted);font-size:13px}
+
+/* ---- Free Roam ---- */
+#roamBar{position:absolute;left:50%;top:calc(12px + env(safe-area-inset-top,0px));transform:translateX(-50%);padding:6px 14px;display:flex;gap:14px;align-items:center;white-space:nowrap;font:600 14px var(--body)}
+#roamBar .w{font:700 16px var(--display);color:var(--go)}
+#roamBar .d{color:var(--muted)} #roamBar .d.owe{color:var(--amber)}
+#roamBar .stars{font-size:19px;letter-spacing:2px;color:#fff} #roamBar .stars s{text-decoration:none;opacity:.22}
+#roamBar .stars.on{color:#ffd23f;text-shadow:0 0 8px rgba(255,180,0,.7);animation:roamPulse 1s infinite}
+#roamBar em{font-style:normal;font:700 12px var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)} #roamBar em.hot{color:var(--stop)}
+@keyframes roamPulse{50%{opacity:.6}}
+body.roaming .timer{top:calc(58px + env(safe-area-inset-top,0px))}
+body.roaming .rj{top:calc(108px + env(safe-area-inset-top,0px))}
+#roamPhone{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));top:46%;padding:9px 14px;font:700 13px var(--display);letter-spacing:.04em;color:#fff;cursor:pointer;pointer-events:auto}
+#roamCard{position:fixed;left:calc(12px + env(safe-area-inset-left,0px));top:calc(46% + 48px);width:min(330px,80vw);padding:12px 14px;z-index:29;border-color:rgba(246,180,44,.5)}
+#roamCard small{display:block;font:700 11px var(--display);letter-spacing:.12em;color:var(--amber);text-transform:uppercase}
+#roamCard p{margin:6px 0;font:500 15px/1.35 var(--body)}
+#roamCard b{display:block;font:600 13px var(--body);color:var(--go);margin-bottom:8px} #roamCard b.shady{color:#ff7a5c}
+#roamCard .row{display:flex;gap:8px;justify-content:flex-end}
+#roamCard .btn{padding:7px 12px;font-size:13px}
+@media (max-width:640px){ #roamBar{gap:8px;font-size:12px} #roamBar em{display:none} }
+/* ---- On foot ---- */
+#footHint{position:absolute;left:50%;bottom:calc(104px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);padding:7px 14px;font:600 14px var(--body);white-space:nowrap;pointer-events:none}
+#footHint b{display:inline-block;min-width:22px;padding:1px 6px;margin-right:6px;border-radius:5px;background:var(--amber);color:#1a1300;font:700 13px var(--display);text-align:center}
+.roam-act{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));padding:9px 14px;font:700 13px var(--display);letter-spacing:.04em;color:#fff;cursor:pointer;pointer-events:auto}
+#bFoot{top:calc(46% - 48px)} #bRob{top:calc(46% - 96px);border-color:rgba(255,90,60,.7)}
+#roamBar .loot{font:700 14px var(--display);color:#ffd23f}

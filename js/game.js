@@ -73,7 +73,7 @@ function collide(){
     if (cz < lo){ p.z += lo - cz; pow = Math.max(pow, wallHit(0, 1)); }
     if (cz > hi){ p.z -= cz - hi; pow = Math.max(pow, wallHit(0, -1)); }
   }
-  for (const list of [traffic, parked, cows, policeObs, fixedObs, MP.obstacles, jamObs]) for (const o of list){
+  for (const list of [traffic, parked, cows, policeObs, fixedObs, MP.obstacles, jamObs, Roam.obs]) for (const o of list){
     const oo = o.offs || OFFS, ocr = o.cr || CR, reach = 4 + (o.half || 2.1);
     if ((o.x - p.x) ** 2 + (o.z - p.z) ** 2 > reach * reach) continue;
     for (let a = 0; a < po.length; a++) for (let b = 0; b < oo.length; b++){
@@ -104,7 +104,7 @@ function registerHit(pow, what){
   if (L.test){ testDeduct(15, what === 'cow' ? 'You hit a cow' : what === 'cop' ? 'You hit a police officer' : 'You hit something'); if (state !== 'play') return; }
   if (L.fragile) return finish(false, cargoRuined(L));
   if (L.noCrash) return finish(false, what === 'cow' ? 'You hit a cow. This job needs a clean run.' : 'You bumped into something. This job needs a clean run.');
-  if (damage >= 100) return finish(false, 'The car is wrecked.');
+  if (damage >= 100){ if (L.roam) return Roam.wreck(); return finish(false, 'The car is wrecked.'); }
   if (L.maxHits){ if (hits >= L.maxHits) return finish(false, L.hitMsg || 'Too many bumps.'); toast('Careful! Bump ' + hits + ' of ' + L.maxHits, 'bad', 1500); return; }
   if (L.comfort && damage >= 50) return finish(false, 'Passengers complained about the rough ride.');
   if (what !== 'cop') toast((what === 'cow' ? 'You hit a cow! +' : 'Bump! +') + Math.round(add) + '% damage', 'bad');
@@ -182,7 +182,7 @@ function startLevel(idx){
   if (L.follow){ followTarget = addTarget(st, 30); goals = [{ kind:'follow', x:followTarget.x, z:followTarget.z }]; }
   setEnvironment(L.tod || 'day', L.wx || 'clear');
   reds = 0; fines = 0; wasInside = true; hintCool = 0;
-  Desi.levelStart(L, r);
+  Desi.levelStart(L, r); Roam.levelStart(L);
   clearPolice(); policeCool = 6 + Math.random() * 6; policeCount = 0; policeTry = ''; lastCheckHits = 0; $('police').classList.add('hidden');
   testScore = 100; overT = 0; legLeft = L.legTime || 0; lostT = 0; $('challan').classList.add('hidden'); $('challan').classList.remove('show');
   gi = 0; timeLeft = L.time; hits = 0; damage = 0; fuel = L.fuel ?? null; parkHold = 0; hitCool = 0; routeT = 0;
@@ -288,6 +288,6 @@ function openMenu(){
   $('menu').classList.remove('hidden');
   if (!traffic.length) spawnTraffic(crowd(26), -999, -999);
   if (INDIA && !cows.length) spawnCows(crowd(10), Math.random);
-  Desi.menu();
+  Desi.menu(); Roam.leave(); $('bRoam').classList.toggle('hidden', ROAM_LEVEL < 0);
 }
 

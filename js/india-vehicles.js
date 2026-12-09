@@ -37,15 +37,15 @@ function makeVehicle(kind, opts){
     wh(.27, .14, 0, .27, 1.0); wh(.27, .14, .63, .27, -.75); wh(.27, .14, -.63, .27, -.75);
     ud = { half:1.35, cr:.72, offs:[-.6, .6], lf:{ x:.05, y:1.22, z:1.16 }, lr:{ x:.45, y:.72, z:-1.26 }, wr:.27 };
   } else if (kind === 'bike'){
-    const bm = opts.art ? Desi.desiArtMat(opts.art) : vm(opts.color ?? [0x1a1a1a, 0xb8202a, 0x1f4fa0, 0xd8d8d8, 0x2a2a2a][R() * 5 | 0], .35, .4), sm = vm(SHIRTS[R() * SHIRTS.length | 0], .85), pants = vm(0x2b2b3a, .9), skin = vm(0x8d5a3b, .7);
+    const bm = opts.art ? Desi.desiArtMat(opts.art) : vm(opts.color ?? [0x1a1a1a, 0xb8202a, 0x1f4fa0, 0xd8d8d8, 0x2a2a2a][R() * 5 | 0], .35, .4), sm = vm(opts.cop ? 0xb99b62 : SHIRTS[R() * SHIRTS.length | 0], .85), pants = vm(opts.cop ? 0x8d7548 : 0x2b2b3a, .9), skin = vm(0x8d5a3b, .7);
     wh(.3, .1, 0, .3, .62); wh(.3, .1, 0, .3, -.62);
     bx(bm, .32, .32, 1.05, 0, .58, 0, true); bx(vm(0x1a1a1a, .6), .3, .12, .6, 0, .82, -.2);
     bx(vm(0x333333, .4, .6), .07, .62, .07, 0, .78, .56).rotation.x = .3; bx(vm(0x1a1a1a, .5), .66, .05, .05, 0, 1.08, .48);
     bx(M.headlamp, .14, .12, .06, 0, .98, .66); bx(M.taillamp, .12, .07, .04, 0, .78, -.52);
     bx(pants, .34, .2, .55, 0, .98, .02); bx(pants, .3, .5, .14, 0, .7, .3); bx(sm, .4, .55, .26, 0, 1.33, -.12, true);
     bx(sm, .1, .45, .1, .2, 1.3, .2).rotation.x = -1; bx(sm, .1, .45, .1, -.2, 1.3, .2).rotation.x = -1;
-    ball(skin, .15, 0, 1.74, -.08); if (R() < .7) ball(vm([0x1a1a1a, 0xd8d8d8, 0xc0302a, 0x1f4fa0][R() * 4 | 0], .3, .2), .18, 0, 1.78, -.08);
-    if (R() < .25){ const sm2 = vm(SHIRTS[R() * SHIRTS.length | 0], .85); bx(sm2, .38, .5, .24, 0, 1.3, -.5, true); ball(skin, .14, 0, 1.68, -.5); }
+    ball(skin, .15, 0, 1.74, -.08); if (opts.cop) ball(vm(0xf4f4f4, .3, .2), .18, 0, 1.78, -.08); else if (R() < .7) ball(vm([0x1a1a1a, 0xd8d8d8, 0xc0302a, 0x1f4fa0][R() * 4 | 0], .3, .2), .18, 0, 1.78, -.08);
+    if (!opts.cop && R() < .25){ const sm2 = vm(SHIRTS[R() * SHIRTS.length | 0], .85); bx(sm2, .38, .5, .24, 0, 1.3, -.5, true); ball(skin, .14, 0, 1.68, -.5); }
     ud = { half:.95, cr:.45, offs:[-.45, .45], lf:{ x:0, y:.98, z:.7 }, lr:{ x:0, y:.78, z:-.56 }, wr:.3 };
   } else if (kind === 'bus'){
     const roadways = opts.roadways || (INDIA && R() < .55), DEV = '"Nirmala UI","Noto Sans Devanagari","Mangal",sans-serif';

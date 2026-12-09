@@ -81,7 +81,7 @@ function bumpHit(sp){
   if (kmh > 25){
     const add = Math.min(25, (kmh - 25) * .8) * drive.armor; damage = Math.min(100, damage + add); cam.shake = clamp(kmh / 90, .2, .7);
     toast('Speed breaker! +' + Math.round(add) + '% damage', 'bad');
-    if (damage >= 100) finish(false, 'The car is wrecked.');
+    if (damage >= 100){ if (L.roam) Roam.wreck(); else finish(false, 'The car is wrecked.'); }
   } else cam.shake = Math.max(cam.shake, .1);
 }
 
@@ -104,7 +104,7 @@ function updateTraffic(c, dt){
     if (ah <= 0 || ah > 18) return;
     if (Math.abs(vx * fz - vz * fx) < ((c.kind === 'bike' || o.kind === 'bike') ? 1.25 : 2.0) && ah < block){ block = ah; blocker = o; }
   };
-  if (!(c.ghost > 0)){ for (const o of traffic) if (o !== c) check(o); for (const o of tobs) check(o); for (const o of jamObs) check(o); }
+  if (!(c.ghost > 0)){ for (const o of traffic) if (o !== c) check(o); for (const o of tobs) check(o); for (const o of jamObs) check(o); for (const o of Foot.tobs) check(o); }
   if (state !== 'menu' && state !== 'shop' && !c.noPlayer) check(player);
   if (blocker) desired = Math.min(desired, Math.max(0, (block - (c.half || 2.1) - (blocker.half || 2.1) - 2.3) * 1.3));
   c.blk = blocker;

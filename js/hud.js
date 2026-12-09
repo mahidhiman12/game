@@ -52,7 +52,7 @@ function drawMap(t){
   if (routePath.length){ c.strokeStyle = '#f6b42c'; c.lineWidth = 4.5; c.lineJoin = 'round'; c.lineCap = 'round'; c.beginPath(); c.moveTo(player.x, player.z); for (const [x, z] of routePath) c.lineTo(x, z); c.stroke(); }
   c.fillStyle = '#e7ecf2'; for (const o of traffic){ c.beginPath(); c.arc(o.x, o.z, 2.2, 0, 7); c.fill(); }
   c.fillStyle = '#d9b27a'; for (const o of cows){ c.beginPath(); c.arc(o.x, o.z, 2, 0, 7); c.fill(); }
-  MP.drawMap(c); Desi.drawMap(c);
+  MP.drawMap(c); Desi.drawMap(c); Roam.drawMap(c); Foot.drawMap(c);
   const g = goals[gi];
   if (g && !g.hidden){ c.fillStyle = '#f6b42c'; c.beginPath(); c.arc(g.x, g.z, 6 + Math.sin(t / 180) * 2, 0, 7); c.fill(); c.strokeStyle = '#1d1300'; c.lineWidth = 2; c.stroke(); }
   c.restore();
@@ -109,7 +109,7 @@ function updateCarGlows(){
 function updateHud(){
   if (state === 'menu' || state === 'shop') return;
   const L = LEVELS[curLevel], g = goals[gi];
-  const tShow = L.legTime ? Math.min(timeLeft, legLeft) : timeLeft; $('timer').textContent = fmt(Math.max(0, tShow)); $('timer').classList.toggle('low', !L.follow && tShow < (L.legTime ? 10 : 15)); $('timer').classList.toggle('hidden', !!L.free);
+  const tShow = L.legTime ? Math.min(timeLeft, legLeft) : timeLeft; $('timer').textContent = fmt(Math.max(0, tShow)); $('timer').classList.toggle('low', !L.follow && tShow < (L.legTime ? 10 : 15)); $('timer').classList.toggle('hidden', !!(L.free || L.roam));
   $('spd').textContent = Math.round(Math.abs(player.v) * 3.6);
   $('limit').classList.toggle('hidden', !L.speedLimit); if (L.speedLimit){ $('limitV').textContent = L.speedLimit; $('spd').style.color = Math.abs(player.v) * 3.6 > L.speedLimit + 2 ? 'var(--stop)' : ''; } else $('spd').style.color = '';
   $('gear').textContent = player.gear === 'D' && !drive.ev ? 'D' + player.sub : player.gear; $('gear').classList.toggle('rev', player.gear === 'R');
@@ -127,6 +127,7 @@ function updateHud(){
     }
   } else $('mObj').textContent = L.free ? 'Free drive · ' + MP.count() + ' in the room' : 'All done!';
   const dtx = Desi.objText(g, L); if (dtx) $('mObj').textContent = dtx;
+  Roam.hud();
   if (L.test && state !== 'result') $('mObj').textContent += ' · Score ' + testScore;
 }
 
