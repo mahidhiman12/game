@@ -58,18 +58,19 @@ vercel --prod   # publish to your production link
 3. The host picks **Race**, **Free drive**, **Auto race** or **Cow Tag** and taps **Start for everyone**.
    In Cow Tag one driver carries a cow on the roof; bump someone to pass it on. Least time with the cow wins.
 
-How it works: browsers connect directly to each other over WebRTC using [PeerJS](https://peerjs.com).
-PeerJS's free public server only introduces the players; game data then goes browser to browser.
+How it works: game messages go through free public MQTT brokers over secure WebSockets
+(EMQX, HiveMQ and Mosquitto test brokers; the list is `BROKERS` in `js/multiplayer.js`). This is ordinary
+HTTPS-style traffic, so it works on mobile data and office or school Wi-Fi where direct browser-to-browser
+connections are blocked. The host listens on every broker it can reach and a guest uses the first one where
+the host answers, so one broker being down doesn't break rooms.
 The host's browser relays everyone's position, so the host should have a decent connection.
 Everyone plays in the host's city. Traffic, cows and police are separate for each player.
 
 Limits to know about:
 
-- Some strict networks (some office, school or mobile networks) block direct connections. If friends
-  can't join, try a different network, or add a TURN server in `js/multiplayer.js`
-  (`new Peer(...)` accepts a `config: { iceServers: [...] }` option).
-- The PeerJS public server is free and shared. For a busy public game, run your own PeerServer
-  (https://github.com/peers/peerjs-server) and point `new Peer(id, { host, port, path })` at it.
+- Public brokers are free and shared, and anyone who knows a room code could read that room's messages
+  (positions and names only). For a busy public game, run your own broker and put it first in `BROKERS`.
+- If the host's tab is closed, guests are told within about 8 seconds.
 
 ## Folder layout
 
@@ -111,7 +112,7 @@ later files is fine once the game is running.
 ## Credits
 
 - [three.js](https://threejs.org) r128 (MIT) for 3D rendering, loaded from cdnjs.
-- [PeerJS](https://peerjs.com) 1.5.4 (MIT) for multiplayer connections, loaded from unpkg.
+- [MQTT.js](https://github.com/mqttjs/MQTT.js) 5.10.1 (MIT) for multiplayer connections, loaded from unpkg (jsDelivr as a fallback).
 - Fonts: Chakra Petch and Inter from Google Fonts (OFL).
 - All cars, buildings, textures, sounds and the two radio tunes are generated in code for this game.
   Songs you add to the radio stay on your own device and are never uploaded.

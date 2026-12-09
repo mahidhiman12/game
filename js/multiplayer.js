@@ -1,14 +1,16 @@
 'use strict';
 // Metro Drive · Play with friends.
-// Browsers connect directly over WebRTC using PeerJS (free public matchmaking server, no backend needed).
+// Messages travel through free public MQTT brokers over secure WebSockets (no backend of our own). That works on
+// mobile data, office Wi-Fi and other networks where direct WebRTC connections fail. The host listens on every
+// broker it can reach; a guest uses the first broker where the host answers.
 // The person who creates the room is the host: guests send their position to the host, and the host
 // relays everyone's position to everyone else. Everyone plays in the host's city.
 const MP = (() => {
-  const PREFIX = 'metrodrive-room-v1-', MAX = 6, ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const MAX = 6, ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   const COLORS = ['#ff5d5d', '#4fc3f7', '#ffd54f', '#81c784', '#ba68c8', '#ff9e5e'];
   const api = { active:false, isHost:false, slot:0, obstacles:[] };
   const conns = new Map(), remotes = new Map();
-  let peer = null, hostConn = null, code = '', myId = '', mode = 'race', roster = [], standings = [];
+  let net = null, hostConn = null, code = '', myId = '', mode = 'race', roster = [], standings = [];
   let rewarded = false, sendT = 0, joinTimer = 0, colorIdx = 1, leaving = false, myName = '';
   // Cow Tag: the host decides who carries the cow and keeps everyone's carrying time
   let itId = null, itTimes = {}, lastTag = 0, cowHat = null, itSendT = 0;
@@ -22,14 +24,113 @@ const MP = (() => {
   const link = () => location.origin + location.pathname + '?room=' + code;
   const raceTime = t => Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0');
   function status(t, bad){ const s = el('mpStatus'); s.textContent = t || ''; s.classList.toggle('bad', !!bad); }
-  function errText(e){
-    const t = e && e.type;
-    if (t === 'peer-unavailable') return 'No room with that code. Check it and try again.';
-    if (t === 'browser-incompatible') return "This browser can't make direct connections. Try Chrome, Edge, Firefox or Safari.";
-    if (t === 'network' || t === 'server-error' || t === 'socket-error' || t === 'socket-closed') return "Couldn't reach the matchmaking server. Check your internet and try again.";
-    return 'Connection problem: ' + ((e && (e.message || t)) || 'unknown');
+  const NO_NET = "Couldn't reach the multiplayer servers. Check your internet and try again.";
+  function haveLib(){ if (typeof mqtt === 'undefined'){ status('Multiplayer could not load. Check your connection and reload the page.', true); return false; } return true; }
+
+  // ---------------- transport ----------------
+  const BROKERS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+  const TOPIC = c => 'metrodrive/v2/' + c + '/';
+  const rid = n => Array.from({ length:n }, () => ALPH[Math.random() * ALPH.length | 0]).join('');
+  const enc = m => JSON.stringify(m);
+  const dec = b => { try { const m = JSON.parse(typeof b === 'string' ? b : new TextDecoder().decode(b)); return m && typeof m === 'object' && !Array.isArray(m) ? m : null; } catch(e){ return null; } };
+  const qos = m => m.t === 's' || m.t === 'p' || m.t === 'hb' ? 0 : 1;
+  const GONE_MS = 8000, SILENT_MS = 45000;
+  const mqConnect = (url, will) => mqtt.connect(url, { clientId:'md_' + rid(12), clean:true, keepalive:20, connectTimeout:7000, reconnectPeriod:2500, will });
+  // a connection object with the same shape the game used with PeerJS: send, on('open' | 'data' | 'close'), close
+  function makeConn(id, sendFn, onClose){
+    const h = {}, c = { peer:id, open:false, closed:false, seen:performance.now(), goneT:0,
+      on(e, f){ (h[e] = h[e] || []).push(f); return c; },
+      emit(e, a){ for (const f of h[e] || []) f(a); },
+      send(m){ if (c.open) try { sendFn(m); } catch(e) {} },
+      close(){ if (c.closed) return; c.closed = true; const was = c.open; c.open = false; if (onClose) try { onClose(); } catch(e) {} if (was) c.emit('close'); } };
+    return c;
   }
-  function haveLib(){ if (typeof Peer === 'undefined'){ status('Multiplayer could not load. Check your connection and reload the page.', true); return false; } return true; }
+  // timed out: nothing heard for a long while, or the broker said the other side dropped and it never came back
+  const silent = (c, now) => now - c.seen > SILENT_MS || (c.goneT && c.seen < c.goneT && now - c.goneT > GONE_MS);
+  function hostNet(T, onReady, onConn, onFail){
+    const clients = [], guests = new Map(); let ready = false, dead = false;
+    const failT = setTimeout(() => { if (!ready && !dead) onFail(); }, 16000);
+    for (const url of BROKERS){
+      let cl; try { cl = mqConnect(url, { topic:T + 'all', payload:enc({ t:'gone' }), qos:1 }); } catch(e){ continue; }
+      clients.push(cl);
+      cl.on('error', () => {});
+      cl.on('connect', () => { if (dead) return; cl.subscribe(T + 'h', { qos:1 }); if (!ready){ ready = true; clearTimeout(failT); onReady(); } });
+      cl.on('message', (top, buf) => {
+        if (dead) return;
+        const m = dec(buf); if (!m || typeof m.f !== 'string' || !/^[A-Z0-9]{6,16}$/.test(m.f)) return;
+        if (m.t === 'knock'){ cl.publish(T + 'g/' + m.f, enc({ t:'ack' }), { qos:1 }); return; }
+        let g = guests.get(m.f);
+        if (m.t === 'bye'){ if (g) g.close(); return; }
+        if (!g){
+          if (m.t !== 'hi') return;
+          // everything the host sends goes on the one 'all' topic (direct messages carry `to`), so guests get it in order
+          g = makeConn(m.f, x => cl.publish(T + 'all', enc(Object.assign({ to:m.f }, x)), { qos:qos(x) }), () => { guests.delete(m.f); if (!dead) cl.publish(T + 'all', enc({ t:'bye', to:m.f }), { qos:1 }); });
+          g.cl = cl; guests.set(m.f, g); onConn(g); g.open = true; g.emit('open');
+          if (!g.open) return;
+        }
+        g.seen = performance.now();
+        if (m.t === 'gone'){ g.goneT = g.seen; g.seen -= 1; return; }
+        if (m.t !== 'hb') g.emit('data', m);
+      });
+    }
+    // timers keep running in a background tab (unlike the game loop), so a host who switches apps to share the code stays in the room
+    const iv = setInterval(() => {
+      if (dead) return; const now = performance.now();
+      for (const g of [...guests.values()]) if (silent(g, now)) g.close();
+      nt.broadcast({ t:'hb' });
+    }, 3000);
+    const used = () => new Set([...guests.values()].filter(g => g.open).map(g => g.cl));
+    const nt = {
+      broadcast(m, except){ const s = enc(except ? Object.assign({ x:except }, m) : m), o = { qos:qos(m) }; for (const cl of used()) cl.publish(T + 'all', s, o); },
+      destroy(){
+        if (dead) return;
+        for (const cl of used()) try { cl.publish(T + 'all', enc({ t:'bye' }), { qos:1 }); } catch(e) {}
+        dead = true; clearTimeout(failT); clearInterval(iv);
+        for (const g of [...guests.values()]) g.close();
+        for (const cl of clients) setTimeout(() => { try { cl.end(true); } catch(e) {} }, 250);
+      },
+    };
+    return nt;
+  }
+  function guestNet(T, onFail){
+    const me = rid(10); let cl = null, i = 0, dead = false, reached = false, iv = 0;
+    const conn = makeConn('host', m => cl.publish(T + 'h', enc(Object.assign({}, m, { f:me })), { qos:qos(m) }), () => {
+      dead = true; clearInterval(iv);
+      for (const c of tried) try { if (c === cl) c.publish(T + 'h', enc({ t:'bye', f:me }), { qos:0 }); setTimeout(() => { try { c.end(true); } catch(e) {} }, 250); } catch(e) {}
+    });
+    const tried = [];
+    function next(){
+      if (dead || conn.open) return;
+      if (i >= BROKERS.length){ dead = true; for (const c of tried) try { c.end(true); } catch(e) {} onFail(reached ? 'noroom' : 'net'); return; }
+      let c; try { c = mqConnect(BROKERS[i++], { topic:T + 'h', payload:enc({ t:'gone', f:me }), qos:1 }); } catch(e){ next(); return; }
+      tried.push(c);
+      let knocked = false;
+      // no answer from the host on this broker within 7 s: try the next one
+      const giveUp = setTimeout(() => { if (!conn.open && !dead){ try { c.end(true); } catch(e) {} next(); } }, 7000);
+      c.on('error', () => {});
+      c.on('connect', () => {
+        if (dead) return; reached = true;
+        c.subscribe([T + 'g/' + me, T + 'all'], { qos:1 }, () => { if (!knocked || !conn.open){ knocked = true; c.publish(T + 'h', enc({ t:'knock', f:me }), { qos:1 }); } });
+      });
+      c.on('message', (top, buf) => {
+        if (dead) return; const m = dec(buf); if (!m) return;
+        if (!conn.open){
+          if (m.t !== 'ack' || top !== T + 'g/' + me) return;
+          clearTimeout(giveUp); cl = c; conn.open = true; conn.seen = performance.now();
+          for (const o of tried) if (o !== c) try { o.end(true); } catch(e) {}
+          iv = setInterval(() => { if (!conn.open) return; if (silent(conn, performance.now())) conn.close(); else conn.send({ t:'hb' }); }, 3000);
+          conn.emit('open'); return;
+        }
+        if (c !== cl || (m.x && m.x === me) || (m.to && m.to !== me)) return;
+        conn.seen = performance.now();
+        if (m.t === 'bye'){ conn.byHost = true; conn.close(); return; }
+        if (m.t === 'gone'){ conn.goneT = conn.seen; conn.seen -= 1; return; }
+        if (m.t !== 'hb' && m.t !== 'ack') conn.emit('data', m);
+      });
+    }
+    next();
+    return conn;
+  }
 
   // ---------------- lobby UI ----------------
   function show(){ el('mp').classList.remove('hidden'); el('mpName').value = myName; render(); }
@@ -54,17 +155,14 @@ const MP = (() => {
   function create(){
     if (!haveLib()) return;
     myName = clean(el('mpName').value); saveName(); teardown();
-    code = Array.from({ length:5 }, () => ALPH[Math.random() * ALPH.length | 0]).join('');
+    code = rid(5);
     status('Creating room…');
-    peer = new Peer(PREFIX + code, { debug:0 });
-    peer.on('open', () => {
+    const mine = net = hostNet(TOPIC(code), () => {
+      if (net !== mine) return;
       api.active = true; api.isHost = true; myId = 'host'; colorIdx = 1; standings = [];
       roster = [{ id:'host', name:clean(myName), car:save.car, paint:save.paint, color:COLORS[0] }];
       status('Room ready. Send your friends the code or the link.'); render();
-    });
-    peer.on('connection', accept);
-    peer.on('error', e => { if (e.type === 'unavailable-id' && !api.active){ create(); return; } status(errText(e), true); });
-    peer.on('disconnected', () => { if (api.active && peer && !peer.destroyed) peer.reconnect(); });
+    }, accept, () => { if (net !== mine) return; status(NO_NET, true); teardown(); });
   }
   function accept(c){
     c.on('open', () => { if (conns.size >= MAX - 1){ c.send({ t:'full' }); setTimeout(() => c.close(), 400); return; } conns.set(c.peer, c); });
@@ -76,11 +174,12 @@ const MP = (() => {
       if (p) toast(p.name + ' left the room', 'info', 1600);
     });
   }
-  function broadcast(m, except){ for (const [id, c] of conns) if (id !== except && c.open) c.send(m); }
+  function broadcast(m, except){ if (net) net.broadcast(m, except); }
   function pushRoster(){ if (api.isHost) broadcast({ t:'roster', roster, mode, city:CITY }); }
   function onHostData(c, d){
     if (!d || typeof d !== 'object') return;
     if (d.t === 'hi'){
+      if (!conns.has(c.peer)) return;
       const p = { id:c.peer, name:clean(d.name), car:CARS.some(x => x.id === d.car) ? d.car : 'rusty', paint:(d.paint | 0) % PAINTS.length, color:COLORS[colorIdx++ % COLORS.length] };
       roster = roster.filter(q => q.id !== p.id).concat(p);
       c.send({ t:'welcome', id:c.peer, city:CITY, code }); pushRoster(); render();
@@ -129,16 +228,15 @@ const MP = (() => {
     if (want.length !== 5){ status('Room codes have 5 letters and numbers.', true); return; }
     myName = clean(el('mpName').value || myName); saveName(); teardown(); code = want;
     status('Joining room ' + code + '…');
-    peer = new Peer({ debug:0 });
-    peer.on('open', () => {
-      hostConn = peer.connect(PREFIX + code, { reliable:true });
-      hostConn.on('open', () => hostConn.send({ t:'hi', name:myName, car:save.car, paint:save.paint }));
-      hostConn.on('data', onGuestData);
-      hostConn.on('close', () => { if (leaving) return; const was = api.active; leave(true); status('The room was closed by the host.', true); if (was) toast('The host closed the room', 'bad', 2200); });
+    const hc = hostConn = guestNet(TOPIC(code), why => {
+      if (hostConn !== hc || api.active) return; clearTimeout(joinTimer);
+      status(why === 'noroom' ? 'No open room with that code. Check the code, and make sure the host still has the room open.' : NO_NET, true); teardown();
     });
-    peer.on('error', e => { clearTimeout(joinTimer); status(errText(e), true); if (!api.active) teardown(); });
+    hc.on('open', () => { status('Found the room. Saying hello…'); hc.send({ t:'hi', name:myName, car:save.car, paint:save.paint }); });
+    hc.on('data', onGuestData);
+    hc.on('close', () => { if (leaving || hostConn !== hc || hc.full) return; const was = api.active; leave(true); status(hc.byHost ? 'The room was closed by the host.' : was ? 'Lost the connection to the host.' : "Couldn't join that room.", true); if (was) toast(hc.byHost ? 'The host closed the room' : 'Disconnected from the room', 'bad', 2200); });
     clearTimeout(joinTimer);
-    joinTimer = setTimeout(() => { if (!api.active){ status("Couldn't reach that room. Make sure the host still has it open.", true); teardown(); } }, 12000);
+    joinTimer = setTimeout(() => { if (!api.active && hostConn === hc){ status("Couldn't reach that room. Make sure the host still has it open.", true); teardown(); } }, 32000);
   }
   function onGuestData(d){
     if (!d || typeof d !== 'object') return;
@@ -154,7 +252,7 @@ const MP = (() => {
     else if (d.t === 'horn'){ if (d.id !== myId) horn(d.id); }
     else if (d.t === 'start'){ standings = []; rewarded = false; begin(d); }
     else if (d.t === 'stand'){ standings = d.list || []; onStand(); }
-    else if (d.t === 'full'){ status('That room is full (6 drivers).', true); }
+    else if (d.t === 'full'){ if (hostConn) hostConn.full = true; clearTimeout(joinTimer); status('That room is full (6 drivers).', true); }
     else if (d.t === 'it'){ onIt(String(d.id)); }
     else if (d.t === 'itT'){ itTimes = d.times || {}; }
   }
@@ -250,8 +348,8 @@ const MP = (() => {
     conns.clear();
     if (hostConn) try { hostConn.close(); } catch(e) {}
     hostConn = null;
-    if (peer) try { peer.destroy(); } catch(e) {}
-    peer = null;
+    if (net) try { net.destroy(); } catch(e) {}
+    net = null;
     for (const id of [...remotes.keys()]) drop(id);
     api.obstacles = []; leaving = false;
   }
