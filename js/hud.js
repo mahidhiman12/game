@@ -4,13 +4,15 @@
 // route & minimap
 // =====================================================================
 const nearestNode = (x, z) => [clamp(Math.round(x / P), 0, N), clamp(Math.round(z / P), 0, N)];
-function bfs(s, t){
+// shortest route on the street grid; it goes round jaams you know about unless there's no other way
+function bfs(s, t, any){
   const K = N + 1, key = (i, j) => i * K + j, prev = new Int16Array(K * K).fill(-1), seen = new Uint8Array(K * K), q = [s];
   seen[key(s[0], s[1])] = 1;
   while (q.length){
     const [i, j] = q.shift(); if (i === t[0] && j === t[1]) break;
-    for (const [dx, dz] of DIRS){ const ni = i + dx, nj = j + dz; if (!nodeOk(ni, nj) || seen[key(ni, nj)]) continue; seen[key(ni, nj)] = 1; prev[key(ni, nj)] = key(i, j); q.push([ni, nj]); }
+    for (const [dx, dz] of DIRS){ const ni = i + dx, nj = j + dz; if (!nodeOk(ni, nj) || seen[key(ni, nj)] || (!any && Jaam.blocked([i, j], [ni, nj]))) continue; seen[key(ni, nj)] = 1; prev[key(ni, nj)] = key(i, j); q.push([ni, nj]); }
   }
+  if (!any && !seen[key(t[0], t[1])]) return bfs(s, t, true);
   const path = []; let k = key(t[0], t[1]);
   while (k !== -1){ path.push([Math.floor(k / K) * P, (k % K) * P]); k = prev[k]; }
   return path.reverse();
@@ -64,7 +66,7 @@ function drawMap(t){
 function updateCamera(dt){
   if (state === 'menu'){
     cam.orbit += dt * .05;
-    camera.position.set(SIZE / 2 + Math.cos(cam.orbit) * 190, 95, SIZE / 2 + Math.sin(cam.orbit) * 190);
+    camera.position.set(SIZE / 2 + Math.cos(cam.orbit) * 250, 120, SIZE / 2 + Math.sin(cam.orbit) * 250);
     camera.lookAt(SIZE / 2, 0, SIZE / 2);
     sun.position.set(SIZE / 2, 0, SIZE / 2).add(sunOffset); sun.target.position.set(SIZE / 2, 0, SIZE / 2);
   } else if (state === 'shop'){
@@ -83,7 +85,9 @@ function updateCamera(dt){
     camera.position.set(cam.x + (Math.random() - .5) * sh, cam.y + (Math.random() - .5) * sh, cam.z + (Math.random() - .5) * sh);
     camera.lookAt(p.x + fx * cfg[2], cfg[3], p.z + fz * cfg[2]);
     player.mesh.visible = cam.mode !== 2;
-    sun.position.set(p.x, 0, p.z).add(sunOffset); sun.target.position.set(p.x, 0, p.z);
+    // centre the shadow map a little ahead of the car (where you look), snapped to whole shadow texels so edges don't crawl
+    { const sx = p.x + fx * 18, sz = p.z + fz * 18, q = SHADOW_SPAN * 2 / sun.shadow.mapSize.x, X = Math.round(sx / q) * q, Z = Math.round(sz / q) * q;
+      sun.position.set(X, 0, Z).add(sunOffset); sun.target.position.set(X, 0, Z); }
   }
   sky.position.copy(camera.position);
 }

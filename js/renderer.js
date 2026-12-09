@@ -18,8 +18,10 @@ scene.fog = new THREE.FogExp2(col(0xbcd7ee), .0022);
 const camera = new THREE.PerspectiveCamera(62, 1, .3, 900);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x404040, .5); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffffff, 2.6);
-sun.castShadow = HIGH; sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left:-80, right:80, top:80, bottom:-80, near:1, far:400 });
+// High: a 4096 shadow map over 120 m around the view gives crisp shadows from poles, wires, grills and people
+const SHADOW_SPAN = HIGH ? 62 : 80;
+sun.castShadow = HIGH; sun.shadow.mapSize.set(HIGH ? 4096 : 2048, HIGH ? 4096 : 2048);
+Object.assign(sun.shadow.camera, { left:-SHADOW_SPAN, right:SHADOW_SPAN, top:SHADOW_SPAN, bottom:-SHADOW_SPAN, near:1, far:400 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = .03;
 scene.add(sun, sun.target);
 const sunOffset = new THREE.Vector3(60, 110, 40);

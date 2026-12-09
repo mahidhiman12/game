@@ -41,10 +41,16 @@ const geoCache = {};
 function carGeos(type){
   if (geoCache[type]) return geoCache[type];
   const t = BODY[type];
-  const ext = (shape, depth, bev) => { let g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled:true, bevelThickness:bev, bevelSize:bev * .9, bevelSegments:3, curveSegments:12, steps:1 }); g.translate(0, 0, -depth / 2); return creaseNormals(g, 38); };
+  // extrude the side profile, then shape it in the other two directions: the sides lean in toward the roof
+  // (tumblehome) and the corners round off in plan view, so the car stops looking like a cut-out slab
+  const L = t.len / 2;
+  const shapeIt = (g, lean) => { const p = g.attributes.position; for (let i = 0; i < p.count; i++){ const x = p.getX(i), y = p.getY(i);
+    const up = clamp((y - t.clear - .3) / Math.max(.2, t.roofH - t.clear - .3), 0, 1), ends = Math.pow(clamp((Math.abs(x) - (L - .75)) / .8, 0, 1), 2), low = 1 - clamp((y - t.clear) / .18, 0, 1);
+    p.setZ(i, p.getZ(i) * (1 - lean * up * up) * (1 - .13 * ends) * (1 - .05 * low)); } return g; };
+  const ext = (shape, depth, bev, lean) => { let g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled:true, bevelThickness:bev, bevelSize:bev * .9, bevelSegments:3, curveSegments:12, steps:HIGH ? 4 : 1 }); g.translate(0, 0, -depth / 2); g = g.toNonIndexed(); shapeIt(g, lean); return creaseNormals(g, 38); };
   const wheel = new THREE.CylinderGeometry(t.wr, t.wr, .26, 22); wheel.rotateX(Math.PI / 2);
   const axle = new THREE.CylinderGeometry(t.wr, t.wr, 1.66, 18); axle.rotateX(Math.PI / 2);
-  return geoCache[type] = { t, body:ext(bodyShape(t), 1.64, .09), glass:ext(glassShape(t), 1.46, .06), wheel, axle };
+  return geoCache[type] = { t, body:ext(bodyShape(t), 1.64, .09, .1), glass:ext(glassShape(t), 1.46, .06, .24), wheel, axle };
 }
 function makeCar(o){
   const C = carGeos(o.body), t = C.t, L = t.len / 2, ax = L - .85;
@@ -55,10 +61,15 @@ function makeCar(o){
   const add = (geo, mat, shadow) => { const m = new THREE.Mesh(geo, mat); m.castShadow = HIGH && !!shadow; g.add(m); return m; };
   const body = add(C.body, paintM, true); body.receiveShadow = HIGH;
   add(C.glass, M.glass, o.kind !== 'parked');
-  const box = (mat, sx, sy, sz, x, y, z) => { const m = new THREE.Mesh(G.box, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); g.add(m); return m; };
-  box(roofM, Math.abs(t.roofF - t.roofR) * .94, .05, 1.4, (t.roofF + t.roofR) / 2, t.roofH + .02, 0);
+  const box = (mat, sx, sy, sz, x, y, z) => { const m = new THREE.Mesh(VBOX, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); g.add(m); return m; };
+  box(roofM, Math.abs(t.roofF - t.roofR) * .94, .05, 1.1, (t.roofF + t.roofR) / 2, t.roofH + .02, 0);
   if (o.kind !== 'parked'){
-    box(M.trim, .09, t.roofH - t.belt, 1.5, (t.roofF + t.roofR) / 2 - .05, (t.roofH + t.belt) / 2, 0);
+    box(M.trim, .09, t.roofH - t.belt, 1.3, (t.roofF + t.roofR) / 2 - .05, (t.roofH + t.belt) / 2, 0);
+    // door mirrors, number plates (white for private cars in India, yellow for taxis), a bumper line
+    for (const s of [-1, 1]){ box(M.trim, .1, .05, .12, t.wsBase - .05, t.belt + .02, s * .8); box(roofM, .16, .12, .1, t.wsBase - .08, t.belt + .1, s * .88); }
+    const pm = o.taxi || o.yellowPlate ? M.plateY : M.plate;
+    box(pm, .02, .12, .5, L + .045, t.clear + .1, 0); box(pm, .02, .12, .5, -L - .045, t.deck - .38, 0);
+    box(M.trim, .06, .1, 1.5, L + .02, t.clear + .1, 0); box(M.trim, .06, .1, 1.5, -L - .02, t.clear + .1, 0);
     box(M.grille, .05, .16, .9, L + .03, t.clear + .27, 0);
   }
   box(M.headlamp, .07, .11, .4, L - .02, t.hood - .14, .6); box(M.headlamp, .07, .11, .4, L - .02, t.hood - .14, -.6);

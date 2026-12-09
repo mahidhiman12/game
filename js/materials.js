@@ -138,6 +138,7 @@ const IND = INDIA ? (() => {
     templeMat: std(0xf3eee6, .8), shikharaMat: std(0xf2c78f, .75), saffron: std(0xf28c28, .7, 0, { side:THREE.DoubleSide }), gold: std(0xd4a017, .3, .9), pitchMat: std(0xc9b48a, .95),
   };
 })() : null;
+M.plate = std(0xeeeeea, .5, 0); M.plateY = std(0xf2c21b, .5, 0);
 if (IND){ M.road.map = IND.asphalt; M.walk.map = IND.walk; M.parkG.map = IND.maidan; M.lot.map = IND.lotDirt; M.white.color.copy(col(0xd2cdc2)); }
 
 const paintCache = {};

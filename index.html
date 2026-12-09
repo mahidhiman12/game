@@ -12,7 +12,16 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Inter:wght@400;600&display=swap">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=20261209">
+<script>
+// if anything breaks while the game loads, say so on screen instead of leaving a black page
+window.addEventListener('error', e => {
+  if (window.__bootOk) return;
+  let b = document.getElementById('bootErr');
+  if (!b){ b = document.createElement('div'); b.id = 'bootErr'; b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:99999;background:#3b0d0d;color:#ffd7d7;font:13px/1.45 monospace;padding:10px 14px;border-radius:8px;white-space:pre-wrap'; (document.body || document.documentElement).appendChild(b); b.textContent = 'The game hit an error while loading. Try a hard refresh (Ctrl+Shift+R). If it keeps happening, send a screenshot of this box.\n'; }
+  b.textContent += '\n' + (e.message || 'error') + (e.filename ? '  [' + e.filename.split('/').pop() + ':' + e.lineno + ']' : '');
+});
+</script>
 </head>
 <body>
 
@@ -211,27 +220,32 @@
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>window.mqtt || document.write('<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"><\/script>')</script>
 <!-- game (classic scripts, loaded in order; they share one global scope) -->
-<script src="js/core.js"></script>
-<script src="js/renderer.js"></script>
-<script src="js/textures.js"></script>
-<script src="js/materials.js"></script>
-<script src="js/geometry.js"></script>
-<script src="js/city.js"></script>
-<script src="js/lights.js"></script>
-<script src="js/cars.js"></script>
-<script src="js/vehicles.js"></script>
-<script src="js/india-vehicles.js"></script>
-<script src="js/radio.js"></script>
-<script src="js/traffic.js"></script>
-<script src="js/weather.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/input.js"></script>
-<script src="js/game.js"></script>
-<script src="js/garage.js"></script>
-<script src="js/missions.js"></script>
-<script src="js/desi.js"></script>
-<script src="js/hud.js"></script>
-<script src="js/multiplayer.js"></script>
-<script src="js/main.js"></script>
+<script src="js/core.js?v=20261209"></script>
+<script src="js/renderer.js?v=20261209"></script>
+<script src="js/post.js?v=20261209"></script>
+<script src="js/textures.js?v=20261209"></script>
+<script src="js/materials.js?v=20261209"></script>
+<script src="js/realism.js?v=20261209"></script>
+<script src="js/geometry.js?v=20261209"></script>
+<script src="js/city.js?v=20261209"></script>
+<script src="js/lights.js?v=20261209"></script>
+<script src="js/cars.js?v=20261209"></script>
+<script src="js/vehicles.js?v=20261209"></script>
+<script src="js/india-vehicles.js?v=20261209"></script>
+<script src="js/humans.js?v=20261209"></script>
+<script src="js/streetlife.js?v=20261209"></script>
+<script src="js/radio.js?v=20261209"></script>
+<script src="js/traffic.js?v=20261209"></script>
+<script src="js/weather.js?v=20261209"></script>
+<script src="js/audio.js?v=20261209"></script>
+<script src="js/input.js?v=20261209"></script>
+<script src="js/game.js?v=20261209"></script>
+<script src="js/garage.js?v=20261209"></script>
+<script src="js/missions.js?v=20261209"></script>
+<script src="js/desi.js?v=20261209"></script>
+<script src="js/jaam.js?v=20261209"></script>
+<script src="js/hud.js?v=20261209"></script>
+<script src="js/multiplayer.js?v=20261209"></script>
+<script src="js/main.js?v=20261209"></script>
 </body>
 </html>

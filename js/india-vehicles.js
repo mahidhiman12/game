@@ -20,7 +20,7 @@ const SHIRTS = [0x2b5fa8, 0xc23a2a, 0xf2f2f2, 0x2f7a3a, 0xe0a020, 0x6a2a8a, 0x1f
 function makeVehicle(kind, opts){
   opts = opts || {};
   const g = new THREE.Group(), wheels = [], R = Math.random;
-  const bx = (mat, sx, sy, sz, x, y, z, shadow) => { const m = new THREE.Mesh(G.box, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.castShadow = HIGH && !!shadow; g.add(m); return m; };
+  const bx = (mat, sx, sy, sz, x, y, z, shadow) => { const m = new THREE.Mesh(VBOX, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.castShadow = HIGH && !!shadow; g.add(m); return m; };
   const wh = (r, w, x, y, z) => { const m = new THREE.Mesh(wheelGeo(r, w), [M.tire, M.rim, M.rim]); m.position.set(x, y, z); g.add(m); wheels.push(m); };
   const ball = (mat, r, x, y, z) => { const m = new THREE.Mesh(SPH, mat); m.scale.setScalar(r); m.position.set(x, y, z); m.castShadow = HIGH; g.add(m); return m; };
   let ud;
@@ -104,7 +104,7 @@ function makeVehicle(kind, opts){
       });
       roofM = vm(sc[1], .7);
     }
-    const body = new THREE.Mesh(G.box, [side, side, roofM, M.tire, front, back]); body.scale.set(2.5, 2.9, 10); body.position.set(0, .45 + 1.45, 0); body.castShadow = HIGH; g.add(body);
+    const body = new THREE.Mesh(VBOX, [side, side, roofM, M.tire, front, back]); body.scale.set(2.5, 2.9, 10); body.position.set(0, .45 + 1.45, 0); body.castShadow = HIGH; g.add(body);
     if (roadways){
       const rack = vm(0x8d949a, .45, .6);
       for (const z of [-4.3, -1.5, 1.4, 4.2]) bx(rack, 2.3, .06, .06, 0, 3.62, z);
@@ -129,7 +129,7 @@ function makeVehicle(kind, opts){
       c.fillStyle = '#16a34a'; c.fillText('PLEASE', w / 2, 180); c.fillStyle = '#111'; c.font = 'bold 16px sans-serif'; c.fillText('USE DIPPER AT NIGHT', w / 2, 222);
     });
     bx(vm(tc, .45, .25), 2.35, 2.0, 1.9, 0, .55 + 1.0, 2.75, true); bx(M.glass, 2.0, .8, .05, 0, 2.05, 3.71); bx(vm(0x222222, .6), 2.4, .3, .2, 0, .6, 3.75);
-    const cargo = new THREE.Mesh(G.box, [deco, deco, vm(0x3a5a3a, .9), M.tire, vm(tc, .6), backT]); cargo.scale.set(2.5, 2.6, 5.2); cargo.position.set(0, .6 + 1.3, -.65); cargo.castShadow = HIGH; g.add(cargo);
+    const cargo = new THREE.Mesh(VBOX, [deco, deco, vm(0x3a5a3a, .9), M.tire, vm(tc, .6), backT]); cargo.scale.set(2.5, 2.6, 5.2); cargo.position.set(0, .6 + 1.3, -.65); cargo.castShadow = HIGH; g.add(cargo);
     bx(vm(0x1a1a1a, .7), 2.3, .35, 7.4, 0, .55, -.1);
     wh(.5, 2.25, 0, .5, 2.6); wh(.5, 2.25, 0, .5, -1.4); wh(.5, 2.25, 0, .5, -2.6);
     bx(M.headlamp, .35, .2, .05, .85, 1.0, 3.71); bx(M.headlamp, .35, .2, .05, -.85, 1.0, 3.71); bx(M.taillamp, .25, .15, .05, 1.0, .9, -3.27); bx(M.taillamp, .25, .15, .05, -1.0, .9, -3.27);
@@ -155,7 +155,7 @@ function rustMat(){
 const CLOTHES = [0xc0392b,0xe67e22,0xf1c40f,0x27ae60,0x2980b9,0x8e44ad,0xe84393,0xf5f5f5,0x2d3436,0x16a085];
 function makePerson(r){
   const g = new THREE.Group(), cloth = vm(CLOTHES[r() * CLOTHES.length | 0], .85), skin = vm([0x8d5a3b, 0x6e4430, 0xa0694a][r() * 3 | 0], .7);
-  const bx = (mat, sx, sy, sz, x, y, z) => { const m = new THREE.Mesh(G.box, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.castShadow = HIGH; g.add(m); return m; };
+  const bx = (mat, sx, sy, sz, x, y, z) => { const m = new THREE.Mesh(VBOX, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.castShadow = HIGH; g.add(m); return m; };
   const ball = (mat, rr, x, y, z) => { const m = new THREE.Mesh(SPH, mat); m.scale.setScalar(rr); m.position.set(x, y, z); g.add(m); return m; };
   if (r() < .45){ bx(cloth, .46, 1.25, .32, 0, .63, 0); bx(cloth, .5, .08, .34, 0, 1.2, 0); }
   else { bx(vm(0x2d3436, .9), .34, .8, .22, 0, .4, 0); bx(cloth, .42, .62, .26, 0, 1.1, 0); }
@@ -172,7 +172,7 @@ function buildStops(r){
   for (const g of goals) if (g.kind === 'stop'){
     const grp = new THREE.Group(), lg = g.lg, cs = -SIDE;
     grp.position.set(g.mx + lg.rx * SIDE * 4.3, .3, g.mz + lg.rz * SIDE * 4.3); grp.rotation.y = g.h; scene.add(grp); stopProps.push(grp);
-    const bx = (mat, sx, sy, sz, x, y, z) => { const m = new THREE.Mesh(G.box, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.castShadow = HIGH; grp.add(m); return m; };
+    const bx = (mat, sx, sy, sz, x, y, z) => { const m = new THREE.Mesh(VBOX, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.castShadow = HIGH; grp.add(m); return m; };
     const steel = vm(0x8d949a, .45, .6);
     bx(vm(g.final ? 0xb8282a : 0x1d4f9c, .6), 1.5, .1, 4.6, cs * .05, 2.6, 0); bx(vm(0x9fb3c0, .2, .1), .05, 1.6, 4.4, cs * .7, 1.5, 0);
     for (const zz of [-2.1, 2.1]) for (const xx of [-.6, .7]) bx(steel, .08, 2.6, .08, cs * xx, 1.3, zz);

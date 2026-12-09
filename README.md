@@ -9,6 +9,13 @@ on your driving in Hinglish, chai stalls, ambulances to make way for, gully cric
 a baraat to escort, a pani puri hunt with no map, dabbas to deliver, Auto Duty (haggle fares, earn tips), a radio RJ,
 festival decorations by date or picked on the menu, Indian paint jobs and achievements.
 
+**Jaam!** Streets in Rang Nagar jam up behind a broken-down truck, cows sitting in the road, a VIP convoy, a baraat,
+a dug-up road or a waterlogged dip. Once you know about a jaam (you saw it, or the radio announced it) the street turns
+red on the minimap and the route goes round it. Wait it out, turn back, or squeeze past on the wrong side.
+Three long reach-on-time missions are built around it: **Office Late Hai!**, **Shaadi Mein Late** and
+**Train Pakadni Hai**, each with a clock ticking toward the deadline and new jaams popping up on your route.
+The city is 9 x 9 blocks (576 m across).
+
 It is a plain static website: no build step, no server code, no accounts.
 
 ## Run it on your computer
@@ -25,8 +32,8 @@ or, with Python installed:
 python -m http.server 8080
 ```
 
-Then open http://localhost:8080. Multiplayer needs a real `http://` address, so don't just
-double-click `index.html`.
+Then open http://localhost:8080. Multiplayer and the photo textures need a real `http://` address, so don't just
+double-click `index.html` (it still runs that way, but with drawn textures only and no multiplayer).
 
 ## Put it on Vercel for free
 
@@ -82,8 +89,10 @@ vercel.json         static hosting settings (clean URLs, short cache for js/css)
 js/                 game code, loaded in this order (classic scripts sharing one global scope)
   core.js           constants, cars, paints, weather, levels, save file
   renderer.js       renderer, lights, sky
+  post.js           High graphics post-processing: ambient occlusion, bloom, colour grading, FXAA
   textures.js       procedural textures
   materials.js      materials (incl. the Rang Nagar look)
+  realism.js        weathered procedural textures: asphalt, footpaths, plaster, brick, shops, worn paint
   geometry.js       geometry helpers
   city.js           city construction for both cities
   lights.js         traffic lights, street lamps, glows
@@ -101,6 +110,9 @@ js/                 game code, loaded in this order (classic scripts sharing one
   desi.js           honk reactions, cop excuses, Hinglish passengers, festivals, chai stalls, radio RJ,
                     ambulances, gully cricket, Holi, fireworks, baraat, pani puri hunt, dabbas,
                     Auto Duty, paint-job textures, achievements
+  jaam.js           traffic jams, rerouting around them, the reach-on-time missions
+  humans.js         jointed, skinned people with Indian clothing and walk/idle animation
+  streetlife.js     parked scooters and bikes, handcarts and clutter, people walking on the footpaths
   hud.js            route, minimap, camera, HUD
   multiplayer.js    Play with friends
   main.js           main loop and start-up
@@ -114,5 +126,7 @@ later files is fine once the game is running.
 - [three.js](https://threejs.org) r128 (MIT) for 3D rendering, loaded from cdnjs.
 - [MQTT.js](https://github.com/mqttjs/MQTT.js) 5.10.1 (MIT) for multiplayer connections, loaded from unpkg (jsDelivr as a fallback).
 - Fonts: Chakra Petch and Inter from Google Fonts (OFL).
-- All cars, buildings, textures, sounds and the two radio tunes are generated in code for this game.
+- Photo textures in `assets/tex` (asphalt, pavers, plaster, brick, concrete, shutter metal, dirt) are CC0 scans from
+  [Poly Haven](https://polyhaven.com), resized and re-encoded; they add close-up grain on top of the drawn textures.
+- All cars, buildings, people, the other textures, sounds and the two radio tunes are generated in code for this game.
   Songs you add to the radio stay on your own device and are never uploaded.

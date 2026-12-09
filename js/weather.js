@@ -17,10 +17,11 @@ const bayArrow = (() => { const g = new THREE.CircleGeometry(1, 3); g.rotateX(-M
 const arrow = new THREE.Group();
 {
   const cone = new THREE.ConeGeometry(.55, 1.5, 12); cone.rotateX(Math.PI / 2); cone.translate(0, 0, .9);
-  const mat = new THREE.MeshBasicMaterial({ color:0xf6b42c, toneMapped:false });
+  // a flat, see-through chevron: shows the way without blocking the view of the road
+  const mat = new THREE.MeshBasicMaterial({ color:0xf6b42c, toneMapped:false, transparent:true, opacity:.55, depthWrite:false });
   arrow.add(new THREE.Mesh(cone, mat));
   const stem = new THREE.Mesh(G.box, mat); stem.scale.set(.32, .14, 1.2); stem.position.z = -.3; arrow.add(stem);
-  scene.add(arrow);
+  arrow.scale.set(.6, .22, .6); scene.add(arrow);
 }
 
 // =====================================================================

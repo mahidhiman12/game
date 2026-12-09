@@ -3,8 +3,10 @@
 // =====================================================================
 // constants & helpers
 // =====================================================================
-const N = 6, P = 64, W = 14, HALF = W / 2, LANE = 3.5, SIZE = N * P;
-const WB = 2.6, OFFS = [-1.35, 0, 1.35], CR = 0.95, MAXREV = 6, MAX_TRAFFIC = 40;
+const N = 9, P = 64, W = 14, HALF = W / 2, LANE = 3.5, SIZE = N * P;
+const WB = 2.6, OFFS = [-1.35, 0, 1.35], CR = 0.95, MAXREV = 6, MAX_TRAFFIC = 52;
+// the city is 9 x 9 blocks; level traffic and cow counts were tuned for 6 x 6, so scale them up
+const CROWD = 1.6, crowd = n => Math.round(n * CROWD);
 const DIRS = [[1,0],[-1,0],[0,1],[0,-1]];
 let save0 = null; try { save0 = JSON.parse(localStorage.getItem('metrodrive.v1')); } catch(e) {}
 const CITY = save0 && save0.city === 'india' ? 'india' : 'metro', INDIA = CITY === 'india', SIDE = INDIA ? -1 : 1;
@@ -110,6 +112,9 @@ const LEVELS_IN = [
   { name:'Ambulance Corridor', desc:'Three drops. When you hear a siren behind you, pull over to the left so the ambulance can pass.', goals:['cp','cp','cp'], time:250, traffic:24, cows:5, amb:3, unlockAt:4 },
   { name:'Diwali Night', desc:'Deliver mithai boxes on Diwali night. Firecrackers scare the cows into the road. Two bumps and the mithai breaks.', goals:['cp','cp','cp'], time:250, traffic:22, cows:10, tod:'night', fest:'diwali', maxHits:2, hitMsg:'The mithai box broke. Happy Diwali anyway!', unlockAt:4 },
   { name:'Pani Puri Hunt', desc:"Gupta ji's pani puri thela moves every day. Follow the clues and find it without a map, then take the puris home before they go soggy.", goals:['hunt','cp'], time:260, traffic:18, cows:6, unlockAt:5 },
+  { name:'Office Late Hai!', desc:"Monday, 9:30 sharp, and your office is on the far side of Rang Nagar. Drop Sharma ji's files on the way. The city is one big jaam: red streets on the map are jammed, and some jaams you only find when you see them.", goals:['far','far'], stops:["Drop the files at Sharma ji's", 'Reach the office'], time:170, traffic:26, cows:6, jaam:{ n:3, every:40, max:4 }, deadline:[9, 30, 'meeting'], lateMsg:"9:30 came and went. The meeting started without you, and the boss noticed.", unlockAt:5 },
+  { name:'Shaadi Mein Late', desc:'Pick up Mummy and Bua ji from opposite ends of the city, then reach the shaadi hall before the pheras. Every road seems to have a baraat on it tonight.', goals:['far','far','far'], stops:['Pick up Mummy', 'Pick up Bua ji', 'Shaadi hall'], time:270, traffic:24, cows:6, tod:'dusk', jaam:{ n:4, every:34, max:5, causes:['baraat', 'baraat', 'truck', 'cows', 'vip', 'dig'] }, deadline:[20, 15, 'pheras'], lateMsg:'The pheras finished without you. Bua ji will talk about this for years.', unlockAt:6 },
+  { name:'Train Pakadni Hai', desc:'The Rajdhani leaves at 10:15. Monsoon rain, waterlogged roads and jaam everywhere. Collect Chintu, the tiffin and the tickets, then race to the station. Drive slowly through water or the engine floods.', goals:['far','far','far','far'], stops:['Pick up Chintu from tuition', "Collect the tiffin from Nani's", 'Get the tickets printed', 'Railway station, platform 3'], time:330, traffic:24, cows:5, wx:'rain', jaam:{ n:5, every:30, max:5, causes:['water', 'water', 'truck', 'cows', 'dig'] }, deadline:[10, 15, 'train'], lateMsg:'The Rajdhani left without you. Next one is tomorrow.', unlockAt:7 },
 ];
 const LEVELS = INDIA ? LEVELS_IN : LEVELS_METRO;
 const BASE_LEVELS = LEVELS.filter(l => l.unlockAt == null).length;

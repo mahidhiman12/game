@@ -7,6 +7,21 @@ const G = {
   box: new THREE.BoxGeometry(1, 1, 1),
   mark: (() => { const g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2); return g; })(),
 };
+// a unit box with rounded edges and smooth normals (same face groups as BoxGeometry, so multi-material boxes still work).
+// Vehicles use it on High graphics: nothing in the real world has razor-sharp edges, and the soft highlights sell it.
+G.rbox = (() => {
+  const k = 2, N = 2 * k + 1, r = .12, g = new THREE.BoxGeometry(1, 1, 1, N, N, N), p = g.attributes.position, n = g.attributes.normal, e = .5 - r;
+  const remap = u => { const j = Math.round((u + .5) * N); return j <= k ? -.5 + r * j / k : j >= N - k ? .5 - r * (N - j) / k : u; };
+  const v = new THREE.Vector3(), c = new THREE.Vector3(), d = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++){
+    v.set(remap(p.getX(i)), remap(p.getY(i)), remap(p.getZ(i)));
+    c.set(clamp(v.x, -e, e), clamp(v.y, -e, e), clamp(v.z, -e, e)); d.subVectors(v, c);
+    if (d.lengthSq() > 1e-9){ d.normalize(); v.copy(c).addScaledVector(d, r); n.setXYZ(i, d.x, d.y, d.z); }
+    p.setXYZ(i, v.x, v.y, v.z);
+  }
+  return g;
+})();
+const VBOX = HIGH ? G.rbox : G.box;
 function mergeGeos(list){
   let vc = 0, ic = 0;
   for (const g of list){ vc += g.attributes.position.count; ic += g.index ? g.index.count : g.attributes.position.count; }

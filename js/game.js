@@ -73,7 +73,7 @@ function collide(){
     if (cz < lo){ p.z += lo - cz; pow = Math.max(pow, wallHit(0, 1)); }
     if (cz > hi){ p.z -= cz - hi; pow = Math.max(pow, wallHit(0, -1)); }
   }
-  for (const list of [traffic, parked, cows, policeObs, fixedObs, MP.obstacles]) for (const o of list){
+  for (const list of [traffic, parked, cows, policeObs, fixedObs, MP.obstacles, jamObs]) for (const o of list){
     const oo = o.offs || OFFS, ocr = o.cr || CR, reach = 4 + (o.half || 2.1);
     if ((o.x - p.x) ** 2 + (o.z - p.z) ** 2 > reach * reach) continue;
     for (let a = 0; a < po.length; a++) for (let b = 0; b < oo.length; b++){
@@ -125,11 +125,13 @@ function startLevel(idx){
   clearParked();
   const addParked = (x, z, h) => { const o = { x, z, h, v:0 }; o.mesh = makeCar({ body:TRAFFIC_BODIES[Math.floor(r() * TRAFFIC_BODIES.length)], color:TRAFFIC_COLORS[Math.floor(r() * TRAFFIC_COLORS.length)], kind:'parked' }); o.mesh.position.set(x, 0, z); o.mesh.rotation.y = h; scene.add(o.mesh); parked.push(o); };
   for (const kind of L.goals){
-    if (kind === 'cp'){
+    if (kind === 'cp' || kind === 'far'){
+      // 'far' is a long leg across the city, for the reach-on-time jaam missions
+      const [lo, hi] = kind === 'far' ? [6 * P, 11 * P] : [2.3 * P, 4.2 * P];
       let best = null;
       for (let t = 0; t < 400; t++){
         const ln = randomLane(r), lg = ln.lg, x = lg.sx + lg.dx * lg.len / 2, z = lg.sz + lg.dz * lg.len / 2, d = Math.abs(x - px) + Math.abs(z - pz);
-        best = { kind:'cp', x, z }; if (d >= 2.3 * P && d <= 4.2 * P) break;
+        best = { kind:'cp', x, z }; if (d >= lo && d <= hi) break;
       }
       goals.push(best); px = best.x; pz = best.z;
     } else if (kind === 'parallel'){
@@ -174,8 +176,8 @@ function startLevel(idx){
     }
   }
   buildStops(r); busPax = 0; busTotal = 0;
-  clearCows(); if (INDIA) spawnCows(L.cows || 6, r);
-  spawnTraffic(L.traffic, player.x, player.z);
+  clearCows(); if (INDIA) spawnCows(crowd(L.cows || 6), r);
+  spawnTraffic(crowd(L.traffic), player.x, player.z);
   followTarget = null;
   if (L.follow){ followTarget = addTarget(st, 30); goals = [{ kind:'follow', x:followTarget.x, z:followTarget.z }]; }
   setEnvironment(L.tod || 'day', L.wx || 'clear');
@@ -264,6 +266,8 @@ function tags(L){
   if (L.gully) t.push('<b>Cricket</b>');
   if (L.amb) t.push('<b>Ambulance</b>');
   if (L.goals.includes('hunt')) t.push('<b>No map</b>');
+  if (L.jaam) t.push('<b class="fest">Jaam</b>');
+  if (L.goals.includes('far')) t.push('<b>Long route</b>');
   if (L.dabba) t.push('<b>Dabbas</b>');
   if (L.maxHits) t.push('<b>' + L.maxHits + ' bumps max</b>');
   return t.join('');
@@ -282,8 +286,8 @@ function openMenu(){
     return `<button class="lvl" data-k="${k}" ${locked ? 'disabled' : ''}><span class="no">${L.vehicle === 'bus' ? 'BUS ROUTE' : 'LEVEL ' + (k + 1)}${locked ? ' · LOCKED' : ''}</span><span class="nm">${L.name}</span><span class="tags">${tags(L)}</span><span class="st">${'★'.repeat(s)}<s>${'★'.repeat(3 - s)}</s></span></button>`;
   }).join('');
   $('menu').classList.remove('hidden');
-  if (!traffic.length) spawnTraffic(26, -999, -999);
-  if (INDIA && !cows.length) spawnCows(10, Math.random);
+  if (!traffic.length) spawnTraffic(crowd(26), -999, -999);
+  if (INDIA && !cows.length) spawnCows(crowd(10), Math.random);
   Desi.menu();
 }
 

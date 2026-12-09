@@ -104,7 +104,7 @@ function updateTraffic(c, dt){
     if (ah <= 0 || ah > 18) return;
     if (Math.abs(vx * fz - vz * fx) < ((c.kind === 'bike' || o.kind === 'bike') ? 1.25 : 2.0) && ah < block){ block = ah; blocker = o; }
   };
-  if (!(c.ghost > 0)){ for (const o of traffic) if (o !== c) check(o); for (const o of tobs) check(o); }
+  if (!(c.ghost > 0)){ for (const o of traffic) if (o !== c) check(o); for (const o of tobs) check(o); for (const o of jamObs) check(o); }
   if (state !== 'menu' && state !== 'shop' && !c.noPlayer) check(player);
   if (blocker) desired = Math.min(desired, Math.max(0, (block - (c.half || 2.1) - (blocker.half || 2.1) - 2.3) * 1.3));
   c.blk = blocker;

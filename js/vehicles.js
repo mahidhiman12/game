@@ -32,7 +32,8 @@ const TRAFFIC_BODIES = ['hatch','sedan','sedan','suv','ev','hatch','sedan'];
 function chooseNext(c){
   const opts = [];
   for (const [dx, dz] of DIRS){ const n = [c.b[0] + dx, c.b[1] + dz]; if (nodeOk(n[0], n[1]) && !(n[0] === c.a[0] && n[1] === c.a[1])) opts.push(n); }
-  c.next = opts[Math.floor(Math.random() * opts.length)];
+  const free = opts.filter(n => !Jaam.blockedAI(c.b, n)), pool = free.length ? free : opts;
+  c.next = pool[Math.floor(Math.random() * pool.length)];
   c.nextTurn = (c.next[0] - c.b[0]) !== c.lg.dx || (c.next[1] - c.b[1]) !== c.lg.dz;
 }
 function placeLane(c){ const lg = c.lg, l = (c.lat || 0) * SIDE; c.x = lg.sx + lg.dx * c.s + lg.rx * l; c.z = lg.sz + lg.dz * c.s + lg.rz * l; c.h = Math.atan2(lg.dx, lg.dz); }

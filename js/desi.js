@@ -44,6 +44,7 @@ function makeThela(r, signMat, umbrella){
   void pole; return g;
 }
 function addRaisedArm(person, mat){
+  if (person.userData.human) return Human.raiseArm(person, mat);
   const arm = new THREE.Mesh(G.box, mat || vm(0x8d5a3b, .7)); arm.scale.set(.1, .6, .1); arm.position.set(.28, 1.62, 0); arm.rotation.z = -.25; person.add(arm); return arm;
 }
 function siren(){
@@ -264,6 +265,7 @@ function fireworksTick(dt, F){
 let honkLog = [];
 function onHorn(){
   if (state !== 'play') return;
+  Jaam.onHorn();
   const L = LEVELS[curLevel], p = player, fx0 = Math.sin(p.h), fz0 = Math.cos(p.h), now = worldT;
   honkLog = honkLog.filter(t => now - t < 3.5); honkLog.push(now);
   let redCar = null, cow = null;
@@ -877,13 +879,14 @@ const paintCss = p => p.art === 'truck' ? 'linear-gradient(#d62828 0 20%,#f77f00
 let festNowKey = null, festPaintT = 0, pending = null, placeName = '', levelCowHits = 0, levelChallans = 0, cowPassed = new WeakSet();
 const curFest = () => festNowKey;
 function cleanupWorld(){
-  clearGully(); clearHoli(); clearChai(); clearDuty();
+  clearGully(); clearHoli(); clearChai(); clearDuty(); Jaam.clear();
   for (const a of ambs.slice()) removeAmb(a); ambPlan = []; setSiren(0);
   if (hunt.mesh){ scene.remove(hunt.mesh); hunt.mesh = null; } hunt.chowk = '';
   rockets = []; hideSay(); $('rj').classList.remove('show'); $('deal').classList.add('hidden'); pending = null;
 }
 const Desi = {
   levelStart(L, r){
+    Life.levelStart();
     const keepHunt = L.goals.includes('hunt'), hm = hunt.mesh, hs = Object.assign({}, hunt);
     if (keepHunt) hunt.mesh = null;
     cleanupWorld();
@@ -892,6 +895,7 @@ const Desi = {
     pax = { name:pick(PAX_NAMES), smoothT:0, fastT:0, lastV:0, tips:0, tipSum:0, idleT:16 + Math.random() * 10 };
     excuses = 0; honkLog = []; levelCowHits = 0; levelChallans = 0; placeName = ''; $('mPlace').textContent = '';
     baraat = { mood:50, sum:0, n:0, beat:0, step:0, honkCool:0, fw:2, closeT:0 };
+    Jaam.levelStart(L);
     if (L.tag || L.race) return;
     if (INDIA) buildChai(r, L);
     if (L.gully) buildGully(r, L.gully);
@@ -913,7 +917,7 @@ const Desi = {
     if (state === 'paused' || state === 'menu' || state === 'shop') return;
     const L = LEVELS[curLevel];
     gullyTick(state === 'play' ? dt : 0);
-    baraatTick(dt);
+    baraatTick(dt); Jaam.frame(dt);
     if (state !== 'play') return;
     if (pending){ pending.t -= dt; if (pending.t <= 0){ say(pending.who, pending.line, pending.sub, 3800); pending = null; } }
     paxTick(dt); chaiTick(dt); holiTick(dt); fireworksTick(dt, festNowKey && FESTS[festNowKey]);
@@ -957,6 +961,7 @@ const Desi = {
     if (L.tag) return { reason:'Round over.' };
     if (L.goals.includes('hunt')) return { reason:'The puris arrived crisp. Gupta ji says shukriya!' + tip };
     if (L.dabba) return { reason:'All five dabbas delivered by ' + lunchClock() + '.' + tip };
+    if (L.jaam) return Jaam.result(L, tip);
     return tip ? { reason:null, tip } : null;
   },
   objText(g, L){
@@ -965,6 +970,7 @@ const Desi = {
       if (duty.ride){ const R = duty.ride, d = g ? Math.round(Math.hypot(g.x - player.x, g.z - player.z)) : 0; return `Drop ${R.name} at ${R.dest.chowk} · ${d} m · ` + (R.mode === 'meter' ? 'Meter ' + money(duty.meter) : 'Fixed ' + money(R.fixed)); }
       return `Stop by a waving passenger (green on the map) · ${money(duty.earn)} earned · ${duty.rides} ride${duty.rides === 1 ? '' : 's'}`;
     }
+    const jt = Jaam.objText(g, L); if (jt) return jt;
     if (!g) return null;
     const d = Math.round(Math.hypot(g.x - player.x, g.z - player.z));
     if (L.baraat) return `Follow the baraat · ${d} m · Dancers ${Math.round(baraat.mood)}%` + (lostT > 0 ? ' · LOSING THEM!' : '');
@@ -974,6 +980,7 @@ const Desi = {
     return null;
   },
   drawMap(c){
+    Jaam.drawMap(c);
     c.lineWidth = 2;
     for (const ch of chais){ if (ch.used) continue; c.fillStyle = '#c58b4a'; c.strokeStyle = '#fff3d6'; c.beginPath(); c.arc(ch.x, ch.z, 4, 0, 7); c.fill(); c.stroke(); }
     for (const f of duty.fares){ c.fillStyle = '#3fcf7f'; c.strokeStyle = '#06210f'; c.beginPath(); c.arc(f.x, f.z, 5, 0, 7); c.fill(); c.stroke(); }

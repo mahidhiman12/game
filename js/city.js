@@ -4,13 +4,28 @@
 // city
 // =====================================================================
 // ---------------- Rang Nagar builders ----------------
-const PASTELS = [0xf2b8c6,0x7fd1c7,0xf3d36b,0xb5e3b0,0xf4a259,0x9fc9ef,0xcde57a,0xf6c6a0,0xc7b8ea,0xeeeae2,0xb8b2a8,0x8fb2c9,0xe8a0a0,0xffe0a8];
+// faded, sun-bleached paint: the colours real Indian houses end up after a few monsoons
+const PASTELS = [0xe8d9b5,0xd9c7a1,0xc9d6c3,0xb9cfd9,0xe3b9a3,0xe6cf8f,0xd6a98c,0xc7c1b6,0xa9bfa8,0xe0c4c9,0x9fb7c4,0xf0e8da,0xd2b48c,0xb5c7a0,0xcfa6a6,0xd8d2c4];
 const tint = (g, c) => { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let k = 0; k < n; k++){ a[k * 3] = c.r; a[k * 3 + 1] = c.g; a[k * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
 function wire(list, x1, y1, z1, x2, y2, z2, sag){ let px = x1, py = y1, pz = z1; for (let k = 1; k <= 10; k++){ const t = k / 10, x = lerp(x1, x2, t), z = lerp(z1, z2, t), y = lerp(y1, y2, t) - sag * 4 * t * (1 - t); list.push(px, py, pz, x, y, z); px = x; py = y; pz = z; } }
 function indiaHouse(IL, cr, x, z, bw, bd, h, floors, sd){
-  const c = col(PASTELS[cr() * PASTELS.length | 0]);
-  const up = []; facadePlanes(up, x, .3 + 3.6, z, bw, h - 3.6, bd, 6, 6.2, (cr() * 2 | 0) * .5);
-  for (const g of up) IL.fac.push(tint(g, c));
+  // about one house in five is unplastered brick in a concrete frame
+  const brick = cr() < .2, c = brick ? col(0xffffff) : col(PASTELS[cr() * PASTELS.length | 0]);
+  const uo = (cr() * 2 | 0) * .5, up = []; facadePlanes(up, x, .3 + 3.6, z, bw, h - 3.6, bd, 6, 6.2, uo);
+  for (const g of up) (brick ? IL.facB : IL.fac).push(tint(g, c));
+  // real sunshades (chajjas) and sills over the painted windows on the street side, so they throw real shadows
+  { const ax0 = sd.ax, o0 = sd.out, len = ax0 === 'x' ? bw : bd, rot = ax0 === 'x' ? (o0 > 0 ? 0 : Math.PI) : (o0 > 0 ? Math.PI / 2 : -Math.PI / 2);
+    const px = ax0 === 'x' ? x : x + o0 * bw / 2, pz = ax0 === 'x' ? z + o0 * bd / 2 : z, cs = Math.cos(rot), sn = Math.sin(rot), ph = h - 3.6, y0 = .3 + 3.6;
+    const put = (list, sx, sy, sz, xl, y, zl) => { const g = new THREE.BoxGeometry(sx, sy, sz); g.rotateY(rot); g.translate(px + xl * cs + zl * sn, y, pz - xl * sn + zl * cs); list.push(g); };
+    for (let n = -1; n * 6 < len + 6; n++) for (const cu of [.25, .75]){
+      const xl = (n + cu - uo) * 6 - len / 2; if (xl < -len / 2 + 1.1 || xl > len / 2 - 1.1) continue;
+      for (let t = 0; t * 6.2 < ph; t++) for (const [cy, sy] of [[2.591, .993], [5.691, 4.093]]){
+        if (t * 6.2 + cy > ph - .25) continue;
+        put(IL.bal, 1.86, .1, .52, xl, y0 + t * 6.2 + cy, .26);
+        if (HIGH) put(IL.bal, 1.52, .07, .16, xl, y0 + t * 6.2 + sy, .08);
+      }
+    }
+  }
   facadePlanes(IL.shop, x, .3, z, bw + .04, 3.6, bd + .04, 8, 3.6, (cr() * 4 | 0) * .25);
   boxAt(IL.bal, bw + .25, .6, bd + .25, x, .3 + h + .3, z);
   boxAt(IL.bal, bw + .3, .18, bd + .3, x, .3 + 3.6, z);
@@ -25,6 +40,24 @@ function indiaHouse(IL, cr, x, z, bw, bd, h, floors, sd){
     const bwid = Math.min(wAlong * (.45 + cr() * .3), 6), p = along + (cr() - .5) * (wAlong - bwid) * .8, y = .3 + 3.6 + (f - 1) * 3.1, dp = .95;
     if (ax === 'x'){ boxAt(IL.bal, bwid, .14, dp, p, y + .07, front + out * dp / 2); boxAt(IL.rail, bwid, .85, .05, p, y + .5, front + out * dp); boxAt(IL.rail, .05, .85, dp, p - bwid / 2, y + .5, front + out * dp / 2); boxAt(IL.rail, .05, .85, dp, p + bwid / 2, y + .5, front + out * dp / 2); }
     else { boxAt(IL.bal, dp, .14, bwid, front + out * dp / 2, y + .07, p); boxAt(IL.rail, .05, .85, bwid, front + out * dp, y + .5, p); boxAt(IL.rail, dp, .85, .05, front + out * dp / 2, y + .5, p - bwid / 2); boxAt(IL.rail, dp, .85, .05, front + out * dp / 2, y + .5, p + bwid / 2); }
+  }
+  // AC outdoor units, a drain pipe down the front
+  for (let f = 1; f < floors; f++) if (cr() < .42){
+    const p = along + (cr() - .5) * Math.max(0, wAlong - 1.4), y = .3 + 3.6 + (f - 1) * 3.1 + .45 + cr() * 1.4, o = front + out * .17;
+    if (ax === 'x') boxAt(IL.ac, .86, .56, .32, p, y, o); else boxAt(IL.ac, .32, .56, .86, o, y, p);
+  }
+  if (cr() < .6){ const p = along + (cr() < .5 ? -1 : 1) * (wAlong / 2 - .22), g = new THREE.CylinderGeometry(.055, .055, h - 3.4, 6); g.translate(ax === 'x' ? p : front + out * .08, 3.9 + (h - 3.4) / 2, ax === 'x' ? front + out * .08 : p); IL.pipe.push(g); }
+  // roof clutter: a stair room, bare rebar waiting for the next floor, a dish, washing on a line
+  { const rt = .3 + h + .6, ox = (cr() - .5) * Math.max(0, bw - 3), oz = (cr() - .5) * Math.max(0, bd - 3);
+    if (floors >= 3 && cr() < .35){ boxAt(IL.bal, 2.3, 2.5, 2.4, x + ox, rt + 1.25, z + oz); boxAt(IL.bal, 2.6, .12, 2.7, x + ox, rt + 2.56, z + oz); }
+    if (cr() < .25) for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]){ const px = x + sx * (bw / 2 - .5), pz = z + sz * (bd / 2 - .5); boxAt(IL.bal, .32, .45, .32, px, rt + .22, pz); for (const d of [-.08, .08]) for (const e2 of [-.08, .08]) boxAt(IL.rail, .025, 1.25, .025, px + d, rt + 1.05, pz + e2); }
+    if (cr() < .25){ const g = new THREE.CylinderGeometry(.42, .3, .07, 14); g.rotateX(-.9); g.rotateY(cr() * 6); g.translate(x - ox * .6, rt + 1.1, z - oz * .6); IL.wall.push(g); boxAt(IL.rail, .04, 1.0, .04, x - ox * .6, rt + .5, z - oz * .6); }
+    if (cr() < .32){
+      const len = Math.min(bw, bd) - 1.2, px = x - ox * .4, pz = z - oz * .4, along2 = bw > bd;
+      for (const e2 of [-1, 1]) boxAt(IL.rail, .04, 1.7, .04, px + (along2 ? e2 * len / 2 : 0), rt + .85, pz + (along2 ? 0 : e2 * len / 2));
+      boxAt(IL.rail, along2 ? len : .015, .015, along2 ? .015 : len, px, rt + 1.68, pz);
+      for (let q = 0; q < 3 + (cr() * 4 | 0); q++){ const t = (q + .5) / 6 - .5, cw = .45 + cr() * .3, chh = .5 + cr() * .45, g = new THREE.BoxGeometry(along2 ? cw : .02, chh, along2 ? .02 : cw); g.translate(px + (along2 ? t * len : 0), rt + 1.66 - chh / 2, pz + (along2 ? 0 : t * len)); IL.stall.push(tint(g, col([0xc0392b, 0xf1c40f, 0x2e86c1, 0x27ae60, 0xffffff, 0x8e44ad, 0xe67e22, 0xec7fa9][cr() * 8 | 0]))); }
+    }
   }
   const ty = .3 + h + .6, nt = cr() < .75 ? (cr() < .3 ? 2 : 1) : 0;
   for (let k = 0; k < nt; k++){ const g = new THREE.CylinderGeometry(.62, .62, 1.25, 14); g.translate(x + (cr() - .5) * Math.max(0, bw - 2), ty + .625, z + (cr() - .5) * Math.max(0, bd - 2)); IL.tank.push(g); }
@@ -72,7 +105,7 @@ function indiaPark(b, cr, IL, S, cx, cz){
 }
 function finishIndia(IL, cr){
   const am = (list, mat, cast) => addMerged(list, mat, cast, true);
-  am(IL.fac, IND.facMat, true); am(IL.shop, IND.shopMat, true); am(IL.sign, IND.signMat, false); am(IL.bal, IND.concMat, true); am(IL.rail, IND.railMat, true);
+  am(IL.fac, IND.facMat, true); am(IL.facB, IND.facBrickMat, true); am(IL.ac, IND.acMat, true); am(IL.pipe, IND.pipeMat, true); am(IL.shop, IND.shopMat, true); am(IL.sign, IND.signMat, false); am(IL.bal, IND.concMat, true); am(IL.rail, IND.railMat, true);
   am(IL.tank, IND.tankMat, true); am(IL.curbY, IND.curbY, false); am(IL.curbK, IND.curbK, false); am(IL.wall, IND.wallMat, true); am(IL.stall, IND.stallMat, true);
   const edges = [], bumps = [], pots = [], poles = [], wires = [], boards = [], posts = [];
   const segs = [];
@@ -143,7 +176,7 @@ function finishIndia(IL, cr){
   mk(new THREE.ShapeGeometry(tri), IND.saffron, tx + .03, 4.3 + 9.8, tz);
   const pb = blockAt(PARKS[1][0], PARKS[1][1]), pitch = new THREE.Mesh(G.mark, IND.pitchMat); pitch.scale.set(3, 1, 20); pitch.position.set((pb.x0 + pb.x1) / 2, .31, (pb.z0 + pb.z1) / 2); pitch.receiveShadow = HIGH; scene.add(pitch);
 }
-const LOTS = [[1,1],[4,3],[2,5],[5,0]], PARKS = [[3,1],[0,4],[5,5]];
+const LOTS = [[1,1],[4,3],[2,5],[5,0],[7,2],[6,6],[1,8],[8,5],[3,7]], PARKS = [[3,1],[0,4],[5,5],[7,4],[2,7],[6,8]];
 const has = (arr, i, j) => arr.some(a => a[0] === i && a[1] === j);
 const blocks = [];
 for (let i = 0; i < N; i++) for (let j = 0; j < N; j++){
@@ -161,7 +194,7 @@ function mark(list, x, z, alongX, width, length, y){ list.push(new THREE.Matrix4
 {
   const cr = rng(11);
   const L = { walk:[], park:[], curb:[], trim:[], gear:[], store:[], wall:[] }, F = facadeMats.map(() => []);
-  const IL = INDIA ? { fac:[], shop:[], sign:[], bal:[], rail:[], tank:[], curbY:[], curbK:[], wall:[], stall:[], roofs:[] } : null;
+  const IL = INDIA ? { facB:[], ac:[], pipe:[], fac:[], shop:[], sign:[], bal:[], rail:[], tank:[], curbY:[], curbK:[], wall:[], stall:[], roofs:[] } : null;
   // perimeter barrier
   { const t = .7, len = SIZE + W + t * 2, c = SIZE / 2;
     for (const [x, z, w, d] of [[c, -HALF - t / 2, len, t],[c, SIZE + HALF + t / 2, len, t],[-HALF - t / 2, c, t, len],[SIZE + HALF + t / 2, c, t, len]]) boxAt(L.wall, w, .9, d, x, .45, z); }
@@ -232,14 +265,26 @@ function mark(list, x, z, alongX, width, length, y){ list.push(new THREE.Matrix4
     const im = new THREE.InstancedMesh(G.mark, mat, list.length); list.forEach((m, k) => im.setMatrixAt(k, m)); im.receiveShadow = HIGH; scene.add(im);
   }
   // trees
-  const trunkG = new THREE.CylinderGeometry(.14, .24, 2.6, 7); trunkG.translate(0, 1.3, 0);
-  const blobs = [];
-  for (const [x, y, z, s] of [[0, 3.6, 0, 1.6], [.75, 3.0, .35, 1.15], [-.65, 3.1, -.45, 1.2], [.1, 4.5, .1, 1.05], [-.3, 3.4, .7, 1.0]]){
-    const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position;
-    for (let k = 0; k < p.count; k++){ const X = p.getX(k), Y = p.getY(k), Z = p.getZ(k); const f = 1 + ((Math.sin(X * 12.9 + Y * 78.2 + Z * 37.7) * 43758.5453) % 1) * .22; p.setXYZ(k, X * f, Y * f, Z * f); }
-    g.scale(s, s * .88, s); g.translate(x, y, z); blobs.push(g);
+  // trees: a trunk that forks into branches, and a crown of leaf cards around a few clumps. Each card's normal points
+  // out from the crown's centre, so the whole crown shades like one soft volume while the edges stay leafy.
+  const tg = [], tR = rng(77);
+  { const t0 = new THREE.CylinderGeometry(.13, .24, 2.9, 8); t0.translate(0, 1.45, 0); tg.push(t0); }
+  const CL = [[0, 4.1, 0, 1.55], [1.0, 3.6, .5, 1.1], [-.9, 3.7, -.5, 1.15], [.2, 5.0, -.2, 1.0], [-.4, 3.5, .95, .95], [.8, 4.3, -.95, .9], [-1.1, 4.5, .4, .85]];
+  for (const [x, y, z] of CL.slice(1, HIGH ? 7 : 4)){ const a = new THREE.Vector3(0, 2.6, 0), b = new THREE.Vector3(x * .8, y - .2, z * .8), d = b.clone().sub(a), g = new THREE.CylinderGeometry(.05, .1, d.length(), 6); g.translate(0, d.length() / 2, 0); g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()))); g.translate(a.x, a.y, a.z); tg.push(g); }
+  const trunkG = mergeGeos(tg);
+  const cards = [], NC = HIGH ? 96 : 44, ctr = new THREE.Vector3(0, 4.1, 0);
+  for (let k = 0; k < NC; k++){
+    const [cx, cy, cz, cs] = CL[k % CL.length], u = tR() * 6.28, w = Math.acos(2 * tR() - 1), rr = cs * (.45 + .55 * Math.cbrt(tR()));
+    const px = cx + Math.sin(w) * Math.cos(u) * rr, py = cy + Math.cos(w) * rr * .8, pz = cz + Math.sin(w) * Math.sin(u) * rr, sz = 1.0 + tR() * .7;
+    const g = new THREE.PlaneGeometry(sz, sz); g.rotateX((tR() - .5) * 3); g.rotateY(tR() * 6.28); g.rotateZ((tR() - .5) * 1.2); g.translate(px, py, pz);
+    const n = g.attributes.normal, p = g.attributes.position, cl = new Float32Array(p.count * 3), o = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++){
+      o.set(p.getX(i), p.getY(i), p.getZ(i)).sub(ctr); const out = o.length() / 2.4; o.normalize(); n.setXYZ(i, o.x, o.y, o.z);
+      const v = clamp(.55 + .4 * (p.getY(i) - 2.6) / 3.2 + .22 * out, .5, 1.1); cl[i * 3] = cl[i * 3 + 1] = cl[i * 3 + 2] = v;
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(cl, 3)); cards.push(g);
   }
-  const leafG = creaseNormals(mergeGeos(blobs), 75);
+  const leafG = mergeGeos(cards);
   const tr = new THREE.InstancedMesh(trunkG, M.trunk, treeSpots.length), lf = new THREE.InstancedMesh(leafG, M.leaf, treeSpots.length);
   const m4 = new THREE.Matrix4(), v = new THREE.Vector3(), s = new THREE.Vector3(), q = new THREE.Quaternion(), c = new THREE.Color(), tr2 = rng(41);
   treeSpots.forEach(([x, z, sc, y], k) => {
@@ -247,6 +292,6 @@ function mark(list, x, z, alongX, width, length, y){ list.push(new THREE.Matrix4
     m4.compose(v.set(x, y ?? .3, z), q, s.set(sc, sc * (.9 + tr2() * .25), sc)); tr.setMatrixAt(k, m4); lf.setMatrixAt(k, m4);
     lf.setColorAt(k, c.setHSL(.24 + tr2() * .07, .42 + tr2() * .2, .2 + tr2() * .1).convertSRGBToLinear());
   });
-  tr.castShadow = lf.castShadow = HIGH; lf.receiveShadow = HIGH; scene.add(tr, lf);
+  lf.customDepthMaterial = M.leafDepth; tr.castShadow = lf.castShadow = HIGH; lf.receiveShadow = HIGH; tr.receiveShadow = HIGH; scene.add(tr, lf);
 }
 

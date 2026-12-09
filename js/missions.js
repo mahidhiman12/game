@@ -20,6 +20,7 @@ function barricadeMat(){
   return barricadeM = std(0xffffff, .6, 0, { map:t });
 }
 function makeCop(){
+  if (typeof Human !== 'undefined') return Human.make(Math.random, { cop:true });
   const g = new THREE.Group(), uni = vm(INDIA ? 0xb99b62 : 0x1c2a44, .85), skin = vm(0x8d5a3b, .7);
   const bx = (mat, sx, sy, sz, x, y, z, parent) => { const m = new THREE.Mesh(G.box, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.castShadow = HIGH; (parent || g).add(m); return m; };
   const ball = (mat, sx, sy, sz, x, y, z, parent) => { const m = new THREE.Mesh(SPH, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); (parent || g).add(m); return m; };
@@ -159,7 +160,7 @@ function followTick(dt){
 }
 function buildJunctionCops(){
   if (!INDIA) return;
-  for (const [i, j] of [[2, 2], [4, 4], [3, 2], [2, 4], [4, 1]]){
+  for (const [i, j] of [[2, 2], [4, 4], [3, 2], [2, 4], [4, 1], [6, 6], [7, 3], [3, 7], [6, 2], [5, 7]]){
     const x = i * P, z = j * P, grp = new THREE.Group(); grp.position.set(x, 0, z); scene.add(grp);
     const pod = new THREE.Mesh(new THREE.CylinderGeometry(.85, .9, .45, 20), IND.bumpMat); pod.position.y = .225; pod.castShadow = pod.receiveShadow = HIGH; grp.add(pod);
     const pole = new THREE.Mesh(G.box, vm(0x8d949a, .45, .6)); pole.scale.set(.06, 2.4, .06); pole.position.set(.5, .45 + 1.2, 0); grp.add(pole);
@@ -200,7 +201,7 @@ function updateMission(dt){
   timeLeft -= dt;
   if (L.follow || L.tag){ if (timeLeft <= 0){ timeLeft = 0; return finish(true); } }
   else if (L.shift){ if (timeLeft <= 0){ timeLeft = 0; return finish(duty.earn > 0, 'Shift over and not a single ride. Ghar pe kya bologe?'); } }
-  else if (timeLeft <= 0){ timeLeft = 0; return finish(false, "Time's up. Follow the yellow route on the minimap."); }
+  else if (timeLeft <= 0){ timeLeft = 0; return finish(false, Jaam.lateMsg(L) || "Time's up. Follow the yellow route on the minimap."); }
   if (L.legTime){ legLeft -= dt; if (legLeft <= 0){ legLeft = 0; return finish(false, 'Too slow. The ' + L.fragile + ' went cold.'); } }
   if (L.test && L.speedLimit){ if (Math.abs(player.v) * 3.6 > L.speedLimit + 2){ overT += dt; if (overT > 1.5){ overT = 0; testDeduct(5, 'Too fast'); if (state !== 'play') return; } } else overT = Math.max(0, overT - dt); }
   if (fuel !== null && fuel <= 0 && Math.abs(player.v) < .3) return finish(false, 'Out of fuel. Ease off the gas and avoid top speed.');
