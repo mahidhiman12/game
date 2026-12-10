@@ -45,7 +45,7 @@ function frame(now){
   }
   const eKind = state === 'shop' || state === 'menu' ? 'none' : player.kind === 'car' ? (drive.ev ? 'ev' : drive.rusty ? 'rusty' : 'car') : player.kind;
   Sound.engine(player.rpm || 800, gas, state === 'play' || state === 'countdown', eKind);
-  MP.update(dt); Desi.frame(state === 'paused' ? 0 : dt); Life.frame(state === 'paused' ? 0 : dt); Foot.frame(state === 'paused' ? 0 : dt);
+  MP.update(dt); Cheats.frame(state === 'paused' ? 0 : dt); Desi.frame(state === 'paused' ? 0 : dt); Life.frame(state === 'paused' ? 0 : dt); Foot.frame(state === 'paused' ? 0 : dt);
   updateCamera(dt); if (window.__camHold){ camera.position.copy(__camHold.p); camera.lookAt(__camHold.t); } // test hook: hold a fixed shot
   updateWeather(state === 'paused' ? 0 : dt); updateLampLights(dt); updateCarGlows(); updateHud(); drawMap(now);
   Post.render();

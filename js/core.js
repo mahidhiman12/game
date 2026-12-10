@@ -13,9 +13,23 @@ const CITY = save0 && save0.city === 'india' ? 'india' : 'metro', INDIA = CITY =
 const money = n => INDIA ? '₹' + n : n + ' coins';
 const BUMPS = [], POTHOLES = [], BUMP_SEG = new Map();
 const segKey = (a, b) => a[1] === b[1] ? 'h' + Math.min(a[0], b[0]) + ',' + a[1] : 'v' + a[0] + ',' + Math.min(a[1], b[1]);
+// Rang Nagar is not a clean grid, it is laid out like old Delhi: some blocks are merged into big uneven mohallas,
+// so the road segments between them do not exist. MERGES are [i, j, wide, deep] in blocks. Every node that is still
+// a junction keeps at least two roads; the centre of a 2 x 2 mohalla is no longer a node at all.
+const MERGES = INDIA ? [[0,0,1,2],[6,0,2,1],[1,2,2,2],[5,3,2,2],[3,4,1,2],[4,5,1,2],[0,6,2,1],[8,6,1,2],[4,8,2,1]] : [];
+const CUT = new Set();
+for (const [i, j, w, d] of MERGES){
+  for (let x = i + 1; x < i + w; x++) for (let r = j; r < j + d; r++) CUT.add(segKey([x, r], [x, r + 1]));
+  for (let z = j + 1; z < j + d; z++) for (let c = i; c < i + w; c++) CUT.add(segKey([c, z], [c + 1, z]));
+}
+const inGrid = (i, j) => i >= 0 && j >= 0 && i <= N && j <= N;
+// is there a road between two neighbouring nodes?
+const edgeOk = (a, b) => inGrid(a[0], a[1]) && inGrid(b[0], b[1]) && Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) === 1 && !CUT.has(segKey(a, b));
+const degree = n => DIRS.reduce((k, d) => k + (edgeOk(n, [n[0] + d[0], n[1] + d[1]]) ? 1 : 0), 0);
+const liveNode = (i, j) => inGrid(i, j) && degree([i, j]) > 0;
 const LG = 8, LY = 2.5, LA = 1.5, LCYC = 2 * (LG + LY + LA);
 let worldT = 0;
-const hasLight = n => n[0] > 0 && n[1] > 0 && n[0] < N && n[1] < N;
+const hasLight = n => n[0] > 0 && n[1] > 0 && n[0] < N && n[1] < N && (!CUT.size || degree(n) >= 3);
 function lightState(n, axis){
   let t = (worldT + ((n[0] * 5 + n[1] * 9) % LCYC)) % LCYC;
   if (axis === 1) t = (t + LCYC / 2) % LCYC;

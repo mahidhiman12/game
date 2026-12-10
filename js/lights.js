@@ -9,6 +9,7 @@ const poleGeo = new THREE.CylinderGeometry(.09, .12, 1, 8); poleGeo.translate(0,
 {
   const stops = [];
   for (let i = 1; i < N; i++) for (let j = 1; j < N; j++) for (const [dx, dz] of DIRS){
+    if (!hasLight([i, j]) || !edgeOk([i - dx, j - dz], [i, j])) continue;
     const rx = -dz, rz = dx, nx = i * P, nz = j * P;
     lightHeads.push({ node:[i, j], axis:dx !== 0 ? 0 : 1, dx, dz, last:'', x:nx - dx * (HALF + 1.1) + rx * SIDE * (HALF + 1.1), z:nz - dz * (HALF + 1.1) + rz * SIDE * (HALF + 1.1) });
     mark(stops, nx - dx * (HALF + 3.4) + rx * LANE * SIDE, nz - dz * (HALF + 3.4) + rz * LANE * SIDE, dx === 0, .45, 6.4, .035);
@@ -24,10 +25,12 @@ const poleGeo = new THREE.CylinderGeometry(.09, .12, 1, 8); poleGeo.translate(0,
     const m = i * P + P / 2;
     for (const sd of [-1, 1]){
       const bj = sd < 0 ? j - 1 : j;
-      if (blockAt(i, bj)) lampSpots.push([m, j * P + sd * (HALF + .8), 0, -sd]);
-      if (blockAt(bj, i)) lampSpots.push([j * P + sd * (HALF + .8), m, -sd, 0]);
+      if (blockAt(i, bj) && edgeOk([i, j], [i + 1, j]) && !nearMouth(m, j * P + sd * (HALF + .8), 1)) lampSpots.push([m, j * P + sd * (HALF + .8), 0, -sd]);
+      if (blockAt(bj, i) && edgeOk([j, i], [j, i + 1]) && !nearMouth(j * P + sd * (HALF + .8), m, 1)) lampSpots.push([j * P + sd * (HALF + .8), m, -sd, 0]);
     }
   }
+  // a lamp on the wall every 20 m or so down each gali
+  lampSpots.push(...GALI_LAMPS);
 }
 const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(.19, 10, 8), new THREE.MeshBasicMaterial({ color:0xffffff, toneMapped:false }), lightHeads.length);
 for (let k = 0; k < lightHeads.length; k++){ bulbs.setColorAt(k, _c.set(0x333333)); bulbs.setMatrixAt(k, _m4.makeTranslation(0, -10, 0)); }

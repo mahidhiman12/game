@@ -101,8 +101,16 @@ const IND = INDIA ? (() => {
   const SIGNS = [['SHARMA GENERAL STORE','शर्मा जनरल स्टोर','#b5302a'],['GUPTA SWEETS','गुप्ता मिष्ठान भंडार','#d9701a'],['NEW MOBILE POINT','Recharge · Repair','#2c6fbb'],['SHREE GANESH MEDICAL','24 Hours Chemist','#23955a'],
     ['RAJU CHAI CORNER','राजू चाय','#7d3c98'],['PATEL HARDWARE','Paints · Sanitary','#c0560f'],['ANNAPURNA BHOJNALAYA','शुद्ध शाकाहारी','#13806f'],['KRISHNA TAILORS','Gents & Ladies','#2470a8'],
     ['BALAJI KIRANA STORE','बालाजी किराना','#a8322a'],['ROYAL HAIR SALON','A/C · Unisex','#34495e'],['LAXMI JEWELLERS','लक्ष्मी ज्वेलर्स','#9a7d0a'],['SAI ELECTRICALS','Wiring · Fans · Lights','#1f618d'],
-    ['OM SWEETS & NAMKEEN','ओम स्वीट्स','#c73a2e'],['BHARAT AUTO PARTS','Tyres · Batteries','#7b241c'],['FRESH FRUIT JUICE','ताज़ा जूस','#1f8a4c'],['STAR PHOTO STUDIO','Passport Photo in 10 Min','#6c3483']];
-  const signs = T(1024, 1024, g => {
+    ['OM SWEETS & NAMKEEN','ओम स्वीट्स','#c73a2e'],['BHARAT AUTO PARTS','Tyres · Batteries','#7b241c'],['FRESH FRUIT JUICE','ताज़ा जूस','#1f8a4c'],['STAR PHOTO STUDIO','Passport Photo in 10 Min','#6c3483'],
+    // gali shops, Delhi style
+    ['CHAUDHARY PARANTHE WALE','पराठे वाले · Since 1965','#b03a2e'],['AGGARWAL SWEETS','अग्रवाल स्वीट्स','#e67e22'],['DILLI CHAAT BHANDAR','गोलगप्पे · टिक्की · पापड़ी','#c0392b'],['BABA BANARASI PAAN','बनारसी पान','#1e8449'],
+    ['SARDAR JI DHABA','Dal Makhani · Tandoori Roti','#784212'],['MALHOTRA CLOTH HOUSE','Suits · Sarees · Lehenga','#8e2e6e'],['JAIN STATIONERS','Xerox · Lamination · Print','#2e4053'],['VERMA DRY CLEANERS','Press ₹10 · Dry Clean','#1a6e8e'],
+    ['KHANNA BOOK DEPOT','NCERT · Guides · Novels','#5b2c6f'],['GOYAL TENT HOUSE','Shaadi · Party · Jagran','#a04000'],['LUCKY CYBER CAFE','Online Form · Print','#117a65'],['MAA DURGA PHOOL WALE','फूल माला · पूजा सामग्री','#d35400'],
+    ['PUNJABI CHHOLE BHATURE','छोले भटूरे','#922b21'],['ARORA OPTICALS','Free Eye Test','#1f3a93'],['SHIV SHAKTI DAIRY','दूध · दही · पनीर','#2471a3'],['TIBBATI MOMO POINT','Steam · Fried · Tandoori','#6e2c00']];
+  // what each shop sells (city.js puts matching goods out in front)
+  const SIGN_KIND = ['kirana','sweets','mobile','mobile','food','hardware','food','cloth','kirana','none','none','mobile','sweets','hardware','fruit','mobile',
+    'food','sweets','food','paan','food','cloth','mobile','cloth','mobile','none','mobile','flowers','food','mobile','kirana','food'];
+  const signs = T(1024, 128 * SIGNS.length / 2, g => {
     SIGNS.forEach(([t1, t2, bg], k) => {
       const x = (k % 2) * 512, y = (k >> 1) * 128;
       g.fillStyle = bg; g.fillRect(x, y, 512, 128); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x, y + 116, 512, 12);
@@ -129,6 +137,7 @@ const IND = INDIA ? (() => {
     facMat: std(0xffffff, 1, 0, { map:fac.map, roughnessMap:fac.rough, emissiveMap:fac.emis, emissive:new THREE.Color(0), vertexColors:true }),
     shopMat: std(0xffffff, .9, .2, { map:shop.map, roughnessMap:shop.rough, emissiveMap:shop.emis, emissive:new THREE.Color(0) }),
     signMat: std(0xffffff, .5, 0, { map:signs, emissiveMap:signs, emissive:new THREE.Color(0) }),
+    signN:SIGNS.length, signKind:SIGN_KIND,
     boardMat: std(0xffffff, .55, 0, { map:ads, emissiveMap:ads, emissive:new THREE.Color(0) }),
     concMat: std(0xbdb6a9, .92), railMat: std(0x3a3d40, .5, .6), tankMat: std(0x141414, .55),
     curbY: std(0xe8c21c, .7), curbK: std(0x1c1c1c, .7), wallMat: std(0xe9e4da, .9),

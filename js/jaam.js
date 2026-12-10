@@ -118,7 +118,7 @@ const Jaam = (() => {
     return j;
   }
   function edgeFree(a, b){
-    if (!nodeOk(a[0], a[1]) || !nodeOk(b[0], b[1])) return false;
+    if (!edgeOk(a, b)) return false;
     if (jams.some(j => (same(j.a, a) && same(j.b, b)) || (same(j.a, b) && same(j.b, a)))) return false;
     const mx = (a[0] + b[0]) / 2 * P, mz = (a[1] + b[1]) / 2 * P;
     if (Math.hypot(mx - player.x, mz - player.z) < 75) return false;

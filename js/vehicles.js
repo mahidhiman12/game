@@ -5,7 +5,7 @@
 // =====================================================================
 function laneGeom(a, b){ const dx = b[0] - a[0], dz = b[1] - a[1], rx = -dz, rz = dx; return { dx, dz, rx, rz, sx:a[0] * P + dx * HALF + rx * LANE * SIDE, sz:a[1] * P + dz * HALF + rz * LANE * SIDE, len:P - W }; }
 const nodeOk = (i, j) => i >= 0 && j >= 0 && i <= N && j <= N;
-function randomLane(r){ for (;;){ const a = [Math.floor(r() * (N + 1)), Math.floor(r() * (N + 1))], d = DIRS[Math.floor(r() * 4)], b = [a[0] + d[0], a[1] + d[1]]; if (nodeOk(b[0], b[1])) return { a, b, lg:laneGeom(a, b) }; } }
+function randomLane(r){ for (;;){ const a = [Math.floor(r() * (N + 1)), Math.floor(r() * (N + 1))], d = DIRS[Math.floor(r() * 4)], b = [a[0] + d[0], a[1] + d[1]]; if (edgeOk(a, b)) return { a, b, lg:laneGeom(a, b) }; } }
 
 const player = { half:2.2, bob:0, x:0, z:0, h:0, v:0, gear:'P', sub:0, rpm:800, steerVis:0, skid:0, braking:false, mesh:null };
 const headL = new THREE.SpotLight(0xfff1cf, 0, 70, .52, .45, 1.2), headT = new THREE.Object3D();
@@ -31,7 +31,7 @@ const TRAFFIC_COLORS = [0x2a5fb8,0xe6e9ec,0x24282d,0x8e979f,0x245e3e,0x6b2f9a,0x
 const TRAFFIC_BODIES = ['hatch','sedan','sedan','suv','ev','hatch','sedan'];
 function chooseNext(c){
   const opts = [];
-  for (const [dx, dz] of DIRS){ const n = [c.b[0] + dx, c.b[1] + dz]; if (nodeOk(n[0], n[1]) && !(n[0] === c.a[0] && n[1] === c.a[1])) opts.push(n); }
+  for (const [dx, dz] of DIRS){ const n = [c.b[0] + dx, c.b[1] + dz]; if (edgeOk(c.b, n) && !(n[0] === c.a[0] && n[1] === c.a[1])) opts.push(n); }
   const free = opts.filter(n => !Jaam.blockedAI(c.b, n)), pool = free.length ? free : opts;
   c.next = pool[Math.floor(Math.random() * pool.length)];
   c.nextTurn = (c.next[0] - c.b[0]) !== c.lg.dx || (c.next[1] - c.b[1]) !== c.lg.dz;

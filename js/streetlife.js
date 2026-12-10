@@ -39,12 +39,12 @@ const Life = (() => {
     const spots = [], pct = HIGH ? .5 : .32;
     for (const b of blocks){
       if (b.type !== 'build') continue;
-      const S = b.x1 - b.x0;
       for (let side = 0; side < 4; side++){
+        const S = side < 2 ? b.x1 - b.x0 : b.z1 - b.z0;
         if (R() > pct) continue;
         const n = 2 + (R() * 5 | 0); let t = 8 + R() * (S - 16 - n * .8);
         for (let k = 0; k < n && t < S - 8; k++, t += .72 + R() * .2){
-          const [x, z, h] = sidePt(b, side, t, -1.0);
+          const [x, z, h] = sidePt(b, side, t, -1.0); if (nearMouth(x, z, 1.2)) continue;
           spots.push({ x, z, h:h + (R() - .5) * .5, kind:R() < .62 ? 'scooter' : 'moto', color:[0xd8d8d8, 0x1a1a1a, 0xb3202a, 0x2a4f9a, 0x7a7d80, 0x4a6b3a, 0xe0d2b0, 0x8a1c2a][R() * 8 | 0] });
         }
       }
@@ -83,12 +83,12 @@ const Life = (() => {
     const produce = [0xc0392b, 0x8e3b6e, 0xf1c40f, 0x3f8f3a, 0xe67e22, 0x6b8e23, 0xd35400];
     for (const b of blocks){
       if (b.type !== 'build') continue;
-      const S = b.x1 - b.x0;
       for (let side = 0; side < 4; side++){
+        const S = side < 2 ? b.x1 - b.x0 : b.z1 - b.z0;
         // a few things in front of the shops
         for (let k = 0; k < 3; k++){
           if (R() < .35) continue;
-          const t = 4 + R() * (S - 8), [x, z, h] = sidePt(b, side, t, 1.3), r = R();
+          const t = 4 + R() * (S - 8), [x, z, h] = sidePt(b, side, t, 1.3), r = R(); if (nearMouth(x, z, 1.2)) continue;
           if (r < .25){ for (let q = 0; q < 2 + (R() * 3 | 0); q++) add(L, box(.55, .32, .4), x + (R() - .5) * .3, .3 + .16 + q * .33, z + (R() - .5) * .3, [0x2e7d32, 0xc62828, 0x1565c0, 0x8d6e63][R() * 4 | 0], R()); }
           else if (r < .45){ for (let q = 0; q < 3; q++) add(L, new THREE.SphereGeometry(.3, 8, 6).scale(1, .75, .8), x + (q - 1) * .45, .3 + .22, z, [0xd7c8a0, 0xc2b280, 0xe0d5b8][R() * 3 | 0]); }
           else if (r < .58){ add(L, new THREE.CylinderGeometry(.17, .17, .62, 12), x, .3 + .31, z, 0xc0392b); add(L, new THREE.CylinderGeometry(.06, .06, .08, 8), x, .3 + .66, z, 0x555555); }
@@ -103,11 +103,13 @@ const Life = (() => {
         // a handcart with fruit and vegetables
         if (R() < .16){
           const t = 8 + R() * (S - 16), [x, z, h] = sidePt(b, side, t, .8), c0 = [x, z], along = (side < 2);
-          const sx = along ? 1.7 : .9, sz = along ? .9 : 1.7;
-          add(L, box(sx, .08, sz), c0[0], .3 + .82, c0[1], 0x7a5230); add(L, box(sx + .06, .14, .06), c0[0], .3 + .92, c0[1] + (along ? sz / 2 : 0), 0x6a4528); add(L, box(along ? .06 : sx + .06, .14, along ? sz + .06 : .06), c0[0] + (along ? 0 : sx / 2), .3 + .92, c0[1], 0x6a4528);
-          for (const s of [-1, 1]){ const w = new THREE.CylinderGeometry(.32, .32, .05, 14); w.rotateZ(Math.PI / 2); if (!along) w.rotateY(Math.PI / 2); add(L, w, c0[0] + (along ? 0 : s * sx * .35), .3 + .32, c0[1] + (along ? s * sz * .42 : 0), 0x333333); }
-          for (let q = 0; q < 26; q++){ const pc = produce[(q / 7 | 0) % produce.length], s2 = .07 + R() * .05; add(L, new THREE.SphereGeometry(s2, 7, 5), c0[0] + (R() - .5) * sx * .8, .3 + .9 + R() * .12, c0[1] + (R() - .5) * sz * .8, pc); }
-          add(L, box(.03, 1.5, .03), c0[0], .3 + 1.6, c0[1], 0x555555); add(L, new THREE.ConeGeometry(1.0, .35, 10, 1, true), c0[0], .3 + 2.35, c0[1], [0x1565c0, 0xc62828, 0xf9a825][R() * 3 | 0]);
+          if (!nearMouth(x, z, 2.2)){
+            const sx = along ? 1.7 : .9, sz = along ? .9 : 1.7;
+            add(L, box(sx, .08, sz), c0[0], .3 + .82, c0[1], 0x7a5230); add(L, box(sx + .06, .14, .06), c0[0], .3 + .92, c0[1] + (along ? sz / 2 : 0), 0x6a4528); add(L, box(along ? .06 : sx + .06, .14, along ? sz + .06 : .06), c0[0] + (along ? 0 : sx / 2), .3 + .92, c0[1], 0x6a4528);
+            for (const s of [-1, 1]){ const w = new THREE.CylinderGeometry(.32, .32, .05, 14); w.rotateZ(Math.PI / 2); if (!along) w.rotateY(Math.PI / 2); add(L, w, c0[0] + (along ? 0 : s * sx * .35), .3 + .32, c0[1] + (along ? s * sz * .42 : 0), 0x333333); }
+            for (let q = 0; q < 26; q++){ const pc = produce[(q / 7 | 0) % produce.length], s2 = .07 + R() * .05; add(L, new THREE.SphereGeometry(s2, 7, 5), c0[0] + (R() - .5) * sx * .8, .3 + .9 + R() * .12, c0[1] + (R() - .5) * sz * .8, pc); }
+            add(L, box(.03, 1.5, .03), c0[0], .3 + 1.6, c0[1], 0x555555); add(L, new THREE.ConeGeometry(1.0, .35, 10, 1, true), c0[0], .3 + 2.35, c0[1], [0x1565c0, 0xc62828, 0xf9a825][R() * 3 | 0]);
+          }
         }
       }
       // garbage at one corner of some blocks, and a dog asleep in the shade
@@ -117,7 +119,7 @@ const Life = (() => {
         add(L, new THREE.CylinderGeometry(.32, .28, .8, 12), cx + .6, .3 + .4, cz + .6, 0x2e7d32);
       }
       if (R() < .22){
-        const [x, z] = sidePt(b, R() * 4 | 0, 6 + R() * (S - 12), .9), dc = [0xb08850, 0x8a6a40, 0xd8c8a8, 0x3a2e24][R() * 4 | 0], a = R() * 6;
+        const sd = R() * 4 | 0, [x, z] = sidePt(b, sd, 6 + R() * ((sd < 2 ? b.x1 - b.x0 : b.z1 - b.z0) - 12), .9), dc = [0xb08850, 0x8a6a40, 0xd8c8a8, 0x3a2e24][R() * 4 | 0], a = R() * 6;
         add(L, box(.3, .22, .7), x, .3 + .11, z, dc, a); add(L, box(.2, .18, .24), x + Math.sin(a) * .42, .3 + .12, z + Math.cos(a) * .42, dc, a); add(L, box(.06, .06, .3), x - Math.sin(a) * .45, .3 + .05, z - Math.cos(a) * .45, dc, a);
       }
     }
@@ -128,11 +130,11 @@ const Life = (() => {
   const walker = r => Human.make(r);
   const peds = [], NP = INDIA ? (HIGH ? 46 : 18) : (HIGH ? 26 : 10);
   function perim(b, t, inset){
-    const x0 = b.x0 + inset, x1 = b.x1 - inset, z0 = b.z0 + inset, z1 = b.z1 - inset, Ls = x1 - x0, T = 4 * Ls; t = ((t % T) + T) % T;
-    if (t < Ls) return [x0 + t, z0, Math.PI / 2];
-    if (t < 2 * Ls) return [x1, z0 + t - Ls, 0];
-    if (t < 3 * Ls) return [x1 - (t - 2 * Ls), z1, -Math.PI / 2];
-    return [x0, z1 - (t - 3 * Ls), Math.PI];
+    const x0 = b.x0 + inset, x1 = b.x1 - inset, z0 = b.z0 + inset, z1 = b.z1 - inset, Lx = x1 - x0, Lz = z1 - z0, T = 2 * (Lx + Lz); t = ((t % T) + T) % T;
+    if (t < Lx) return [x0 + t, z0, Math.PI / 2];
+    if (t < Lx + Lz) return [x1, z0 + t - Lx, 0];
+    if (t < 2 * Lx + Lz) return [x1 - (t - Lx - Lz), z1, -Math.PI / 2];
+    return [x0, z1 - (t - 2 * Lx - Lz), Math.PI];
   }
   function place(p, near){
     const cand = blocks.filter(b => { if (b.type !== 'build') return false; const d = Math.hypot((b.x0 + b.x1) / 2 - player.x, (b.z0 + b.z1) / 2 - player.z); return near ? d < 90 : d > 35 && d < 100; });
@@ -151,7 +153,7 @@ const Life = (() => {
       // step out of the way of a car on the footpath
       p.push = dp < 3.2 && fast ? Math.min(.7, p.push + dt * 3) : Math.max(0, p.push - dt * .5);
       const walk = !p.idle; if (walk) p.ph += dt * p.sp * 4.6;
-      p.m.position.set(x, .3, z);
+      p.m.position.set(x, nearMouth(x, z, 0) ? 0 : .3, z);
       if (Math.hypot(x - camera.position.x, z - camera.position.z) < 70){ if (walk) Human.walk(p.m, p.ph, Math.min(1, p.sp)); else Human.idle(p.m, worldT); }
       p.m.rotation.y = p.idle ? h - Math.PI / 2 : h + (p.dir > 0 ? 0 : Math.PI);
     }

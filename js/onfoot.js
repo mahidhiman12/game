@@ -63,6 +63,7 @@ const Foot = (() => {
       for (const b of cand){
         const top = Math.random() < .5, fixed = top ? b.z0 + 1.6 : b.z1 - 1.6, out = top ? -1 : 1;
         const along = b.x0 + 9 + Math.random() * (b.x1 - b.x0 - 18), kx = along, kz = fixed + out * .4;
+        if (nearMouth(kx, kz, 4)) continue;
         if (avoid.some(([x, z]) => Math.hypot(x - kx, z - kz) < 40) || shops.some(s => Math.hypot(s.x - kx, s.z - kz) < 90)) continue;
         const k = { d, x:kx, z:kz, h:out > 0 ? 0 : Math.PI, sx:kx, sz:fixed + out * 1.45, robbed:false, reopen:0, closeT:0 };
         k.man = Human.make(Math.random, { kind:'kurta' }); k.man.position.set(kx, .3, kz); k.man.rotation.y = k.h;
@@ -77,6 +78,7 @@ const Foot = (() => {
   // ---------------- getting in and out ----------------
   function inBuilding(x, z){
     const b = blockAt(Math.floor(x / P), Math.floor(z / P));
+    if (b && b.foot) return b.foot.some(q => x > q.x0 - R && x < q.x1 + R && z > q.z0 - R && z < q.z1 + R);
     return !!b && b.type === 'build' && x > b.x0 + 1.6 - R && x < b.x1 - 1.6 + R && z > b.z0 + 1.6 - R && z < b.z1 - 1.6 + R;
   }
   function exit(){
@@ -138,14 +140,16 @@ const Foot = (() => {
 
   // ---------------- moving about ----------------
   function collideFoot(){
-    const p = player, bi = Math.floor(p.x / P), bj = Math.floor(p.z / P);
+    const p = player, bi = Math.floor(p.x / P), bj = Math.floor(p.z / P), seen = [];
     for (let i = bi - 1; i <= bi + 1; i++) for (let j = bj - 1; j <= bj + 1; j++){
-      const b = blockAt(i, j); if (!b || b.type !== 'build') continue;
-      const x0 = b.x0 + 1.6, x1 = b.x1 - 1.6, z0 = b.z0 + 1.6, z1 = b.z1 - 1.6;
+      const bk = blockAt(i, j); if (!bk || bk.type !== 'build' || seen.includes(bk)) continue; seen.push(bk);
+      for (const q of bk.foot || [{ x0:bk.x0 + 1.6, x1:bk.x1 - 1.6, z0:bk.z0 + 1.6, z1:bk.z1 - 1.6 }]){
+      const { x0, x1, z0, z1 } = q;
       const qx = clamp(p.x, x0, x1), qz = clamp(p.z, z0, z1), dx = p.x - qx, dz = p.z - qz, d2 = dx * dx + dz * dz;
       if (d2 >= R * R) continue;
       if (d2 < 1e-8){ const pen = [[p.x - x0, -1, 0], [x1 - p.x, 1, 0], [p.z - z0, 0, -1], [z1 - p.z, 0, 1]].sort((u, w) => u[0] - w[0])[0]; p.x += pen[1] * (pen[0] + R); p.z += pen[2] * (pen[0] + R); }
       else { const d = Math.sqrt(d2); p.x += dx / d * (R - d); p.z += dz / d * (R - d); }
+      }
     }
     p.x = clamp(p.x, -HALF + R, SIZE + HALF - R); p.z = clamp(p.z, -HALF + R, SIZE + HALF - R);
     for (const list of [traffic, cows, policeObs, jamObs, Roam.obs, tobs]) for (const o of list){
@@ -196,7 +200,7 @@ const Foot = (() => {
       else if (k.closeT > 0){ k.man.rotation.y = k.h; }
     }
     if (on){
-      const ground = (() => { const b = blockAt(Math.floor(p.x / P), Math.floor(p.z / P)); return b && b.type !== 'lot' && p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1 ? .3 : 0; })();
+      const ground = (() => { const b = blockAt(Math.floor(p.x / P), Math.floor(p.z / P)); return b && b.type !== 'lot' && p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1 && (!b.rects || solidAt(p.x, p.z)) ? .3 : 0; })();
       y = approach(y, ground, dt * 2.5);
       man.position.set(p.x, y, p.z); man.rotation.y = p.h;
       if (Math.abs(spd) > .2){ ph += dt * Math.abs(spd) * 2.4; Human.walk(man, ph, clamp(Math.abs(spd) / 2, 0, 1)); } else Human.idle(man, worldT);

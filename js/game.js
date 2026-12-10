@@ -17,7 +17,7 @@ function shiftTo(g){
 }
 const shiftBy = d => shiftTo(GEARS[clamp(GEARS.indexOf(player.gear) + d, 0, 3)]);
 function updatePlayer(dt){
-  const p = player, C = drive, w = WX[curWx];
+  const p = player, C = Cheats.on.nitro ? Cheats.nitro(drive) : drive, w = WX[curWx];
   let gas = state === 'play' ? input.gas : 0;
   const brk = state === 'result' ? 0 : input.brake;
   if (fuel !== null && fuel <= 0) gas = 0;
@@ -56,9 +56,12 @@ function collide(){
   const pc = p.cr || CR, po = p.offs || OFFS;
   for (let k = 0; k < po.length; k++){
     let [cx, cz] = circ(p, k);
-    const bi = Math.floor(cx / P), bj = Math.floor(cz / P);
+    const bi = Math.floor(cx / P), bj = Math.floor(cz / P), seenB = [];
     for (let i = bi - 1; i <= bi + 1; i++) for (let j = bj - 1; j <= bj + 1; j++){
-      const b = blockAt(i, j); if (!b || !b.solid) continue;
+      const bk = blockAt(i, j); if (!bk || !bk.solid || seenB.includes(bk)) continue; seenB.push(bk);
+      // a mohalla is several solid pieces with galis between them
+      for (const b of solidRects(bk)){
+      if (cx < b.x0 - pc || cx > b.x1 + pc || cz < b.z0 - pc || cz > b.z1 + pc) continue;
       const qx = clamp(cx, b.x0, b.x1), qz = clamp(cz, b.z0, b.z1), dx = cx - qx, dz = cz - qz, d2 = dx * dx + dz * dz;
       if (d2 >= pc * pc) continue;
       let nx, nz, push;
@@ -66,6 +69,7 @@ function collide(){
       else { const d = Math.sqrt(d2); nx = dx / d; nz = dz / d; push = pc - d; }
       p.x += nx * push; p.z += nz * push; cx += nx * push; cz += nz * push;
       pow = Math.max(pow, wallHit(nx, nz));
+      }
     }
     const lo = -HALF + pc, hi = SIZE + HALF - pc;
     if (cx < lo){ p.x += lo - cx; pow = Math.max(pow, wallHit(1, 0)); }
@@ -73,7 +77,8 @@ function collide(){
     if (cz < lo){ p.z += lo - cz; pow = Math.max(pow, wallHit(0, 1)); }
     if (cz > hi){ p.z -= cz - hi; pow = Math.max(pow, wallHit(0, -1)); }
   }
-  for (const list of [traffic, parked, cows, policeObs, fixedObs, MP.obstacles, jamObs, Roam.obs]) for (const o of list){
+  // Bhoot Mode (a cheat): drive through everything except walls
+  for (const list of Cheats.on.bhoot ? [] : [traffic, parked, cows, policeObs, fixedObs, MP.obstacles, jamObs, Roam.obs]) for (const o of list){
     const oo = o.offs || OFFS, ocr = o.cr || CR, reach = 4 + (o.half || 2.1);
     if ((o.x - p.x) ** 2 + (o.z - p.z) ** 2 > reach * reach) continue;
     for (let a = 0; a < po.length; a++) for (let b = 0; b < oo.length; b++){
@@ -182,7 +187,7 @@ function startLevel(idx){
   if (L.follow){ followTarget = addTarget(st, 30); goals = [{ kind:'follow', x:followTarget.x, z:followTarget.z }]; }
   setEnvironment(L.tod || 'day', L.wx || 'clear');
   reds = 0; fines = 0; wasInside = true; hintCool = 0;
-  Desi.levelStart(L, r); Roam.levelStart(L);
+  Desi.levelStart(L, r); Roam.levelStart(L); Cheats.levelStart();
   clearPolice(); policeCool = 6 + Math.random() * 6; policeCount = 0; policeTry = ''; lastCheckHits = 0; $('police').classList.add('hidden');
   testScore = 100; overT = 0; legLeft = L.legTime || 0; lostT = 0; $('challan').classList.add('hidden'); $('challan').classList.remove('show');
   gi = 0; timeLeft = L.time; hits = 0; damage = 0; fuel = L.fuel ?? null; parkHold = 0; hitCool = 0; routeT = 0;

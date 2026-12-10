@@ -14,7 +14,7 @@ function playerLane(){
   if (Math.abs(sh) > .85){ const dir = Math.sign(sh), j = Math.round(p.z / P); if (Math.abs(p.z - j * P) > HALF) return null; const i = dir > 0 ? Math.ceil(p.x / P + .01) : Math.floor(p.x / P - .01); a = [i - dir, j]; b = [i, j]; }
   else if (Math.abs(ch) > .85){ const dir = Math.sign(ch), i = Math.round(p.x / P); if (Math.abs(p.x - i * P) > HALF) return null; const j = dir > 0 ? Math.ceil(p.z / P + .01) : Math.floor(p.z / P - .01); a = [i, j - dir]; b = [i, j]; }
   else return null;
-  if (!nodeOk(a[0], a[1]) || !nodeOk(b[0], b[1])) return null;
+  if (!edgeOk(a, b)) return null;
   const lg = laneGeom(a, b), dx = p.x - lg.sx, dz = p.z - lg.sz;
   return { a, b, lg, s:dx * lg.dx + dz * lg.dz, lat:(dx * lg.rx + dz * lg.rz) * SIDE };
 }
@@ -157,7 +157,7 @@ function buildFest(f){
     }
   }
   if (F.diyas){
-    for (const b of blocks){ if (b.type !== 'build') continue; for (let k = 0; k < 26; k++){ const side = k % 4, t = r(); const x = side < 2 ? lerp(b.x0 + 2, b.x1 - 2, t) : side === 2 ? b.x0 + .6 : b.x1 - .6, z = side >= 2 ? lerp(b.z0 + 2, b.z1 - 2, t) : side === 0 ? b.z0 + .6 : b.z1 - .6; pts.push(x, .45, z); cols.push(0xff9a2a); } }
+    for (const b of blocks){ if (b.type !== 'build') continue; for (let k = 0; k < 26; k++){ const side = k % 4, t = r(); const x = side < 2 ? lerp(b.x0 + 2, b.x1 - 2, t) : side === 2 ? b.x0 + .6 : b.x1 - .6, z = side >= 2 ? lerp(b.z0 + 2, b.z1 - 2, t) : side === 0 ? b.z0 + .6 : b.z1 - .6; if (nearMouth(x, z, .5)) continue; pts.push(x, .45, z); cols.push(0xff9a2a); } }
   }
   if (pts.length){
     festLights = glowPoints(pts.length / 3, .9); festLights.geometry.attributes.position.array.set(pts); festLights.geometry.attributes.position.needsUpdate = true;
@@ -168,6 +168,7 @@ function buildFest(f){
     const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-.22, 0, 0, .22, 0, 0, 0, -.5, 0]), 3)); tri.computeVertexNormals();
     const spots = [];
     for (let i = 0; i <= N; i++) for (let j = 0; j < N; j++) for (const ax of [0, 1]){
+      if (ax ? !edgeOk([j, i], [j + 1, i]) : !edgeOk([i, j], [i, j + 1])) continue;
       const mx = ax ? (j + .5) * P : i * P, mz = ax ? i * P : (j + .5) * P;
       for (const off of [-14, 0, 14]){ const cx = ax ? mx + off : mx, cz = ax ? mz : mz + off; spots.push([cx, cz, ax]); }
     }
@@ -475,7 +476,7 @@ function spawnAmb(){
   // 40 m or so behind the player: on the same street, or on the one before it heading the same way
   let a = pl.a, b = pl.b, lg = pl.lg, s = pl.s - 40, next = null;
   if (s < 2){
-    const pa = [a[0] * 2 - b[0], a[1] * 2 - b[1]]; if (!nodeOk(pa[0], pa[1])) return false;
+    const pa = [a[0] * 2 - b[0], a[1] * 2 - b[1]]; if (!edgeOk(pa, a)) return false;
     next = b; b = a; a = pa; lg = laneGeom(a, b); s = Math.min(lg.len - 1, Math.max(4, lg.len + W + pl.s - 40));
   }
   const c = { a, b, lg, s, mode:'lane', v:12, cruise:15.5, wait:0, ghost:0, stun:0, traffic:true, braking:false, lat:0, latT:0, latTimer:99, amb:true, age:0, close:false, blockT:0, kind:'car', half:2.4 };

@@ -14,7 +14,15 @@ a dug-up road or a waterlogged dip. Once you know about a jaam (you saw it, or t
 red on the minimap and the route goes round it. Wait it out, turn back, or squeeze past on the wrong side.
 Three long reach-on-time missions are built around it: **Office Late Hai!**, **Shaadi Mein Late** and
 **Train Pakadni Hai**, each with a clock ticking toward the deadline and new jaams popping up on your route.
-The city is 9 x 9 blocks (576 m across).
+The city is 576 m across. Metro is a clean 9 x 9 grid of blocks; Rang Nagar is laid out more like old Delhi, with some
+blocks merged into big mohallas so the roads are uneven, with T-junctions and long walls of houses. Narrow galis wind
+through the mohallas, with dead ends and cross-lanes, lined with Delhi-style shops (paranthe wale, chaat bhandar,
+paan, dairy, cloth house, phool wale and more) with their goods out front, awnings, wires and washing overhead. Bikes, autos and small cars can squeeze through;
+traffic sticks to the main roads.
+
+**Cheat codes.** Ten secret chits (gupt chitthi) are hidden in Rang Nagar, nine at gali dead ends and one beside the
+mandir (on foot). Each one shows a cheat code; press <kbd>`</kbd> (or Cheats on the pause screen) and type it to
+turn it on. Cheats are off in races with friends.
 
 It is a plain static website: no build step, no server code, no accounts.
 

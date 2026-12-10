@@ -207,6 +207,7 @@ const Roam = (() => {
     // appear at a junction 70-135 m away, preferably behind the player
     let best = null, bs = -1e9; const fx = Math.sin(player.h), fz = Math.cos(player.h);
     for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++){
+      if (!liveNode(i, j)) continue;
       const x = i * P, z = j * P, d = Math.hypot(x - player.x, z - player.z); if (d < 70 || d > 135 || chasers.some(o => Math.hypot(o.x - x, o.z - z) < 20)) continue;
       const sc = -((x - player.x) * fx + (z - player.z) * fz) / d + Math.random() * .6; if (sc > bs){ bs = sc; best = [x, z]; }
     }
@@ -220,6 +221,12 @@ const Roam = (() => {
   function keepOnRoad(c){
     const i = Math.round(c.x / P), j = Math.round(c.z / P), dx = c.x - i * P, dz = c.z - j * P, lim = HALF - .9;
     if (Math.abs(dx) > lim && Math.abs(dz) > lim){ if (Math.abs(dx) - lim < Math.abs(dz) - lim) c.x = i * P + Math.sign(dx) * lim; else c.z = j * P + Math.sign(dz) * lim; c.v *= .9; }
+    // a merged mohalla covers what used to be a road: push out of it
+    const b = solidAt(c.x, c.z);
+    if (b){
+      const pen = [[c.x - b.x0, -1, 0], [b.x1 - c.x, 1, 0], [c.z - b.z0, 0, -1], [b.z1 - c.z, 0, 1]].sort((u, w) => u[0] - w[0])[0];
+      c.x += pen[1] * (pen[0] + .6); c.z += pen[2] * (pen[0] + .6); c.v *= .9;
+    }
     c.x = clamp(c.x, -HALF + 1, SIZE + HALF - 1); c.z = clamp(c.z, -HALF + 1, SIZE + HALF - 1);
   }
   function chaserTick(c, dt){

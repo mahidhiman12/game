@@ -3,14 +3,20 @@
 // =====================================================================
 // route & minimap
 // =====================================================================
-const nearestNode = (x, z) => [clamp(Math.round(x / P), 0, N), clamp(Math.round(z / P), 0, N)];
+// the nearest node that still has a road (the middle of a big mohalla is not one)
+function nearestNode(x, z){
+  const i0 = clamp(Math.round(x / P), 0, N), j0 = clamp(Math.round(z / P), 0, N); if (liveNode(i0, j0)) return [i0, j0];
+  let best = [i0, j0], bd = Infinity;
+  for (let i = i0 - 2; i <= i0 + 2; i++) for (let j = j0 - 2; j <= j0 + 2; j++){ if (!liveNode(i, j)) continue; const d = Math.hypot(i * P - x, j * P - z); if (d < bd){ bd = d; best = [i, j]; } }
+  return best;
+}
 // shortest route on the street grid; it goes round jaams you know about unless there's no other way
 function bfs(s, t, any){
   const K = N + 1, key = (i, j) => i * K + j, prev = new Int16Array(K * K).fill(-1), seen = new Uint8Array(K * K), q = [s];
   seen[key(s[0], s[1])] = 1;
   while (q.length){
     const [i, j] = q.shift(); if (i === t[0] && j === t[1]) break;
-    for (const [dx, dz] of DIRS){ const ni = i + dx, nj = j + dz; if (!nodeOk(ni, nj) || seen[key(ni, nj)] || (!any && Jaam.blocked([i, j], [ni, nj]))) continue; seen[key(ni, nj)] = 1; prev[key(ni, nj)] = key(i, j); q.push([ni, nj]); }
+    for (const [dx, dz] of DIRS){ const ni = i + dx, nj = j + dz; if (!edgeOk([i, j], [ni, nj]) || seen[key(ni, nj)] || (!any && Jaam.blocked([i, j], [ni, nj]))) continue; seen[key(ni, nj)] = 1; prev[key(ni, nj)] = key(i, j); q.push([ni, nj]); }
   }
   if (!any && !seen[key(t[0], t[1])]) return bfs(s, t, true);
   const path = []; let k = key(t[0], t[1]);
@@ -21,7 +27,7 @@ function nodeToward(x, z, tx, tz){
   const fx = Math.sin(player.h), fz = Math.cos(player.h), fi = Math.floor(x / P), fj = Math.floor(z / P);
   let best = nearestNode(x, z), bs = Infinity;
   for (const [i, j] of [[fi, fj],[fi + 1, fj],[fi, fj + 1],[fi + 1, fj + 1]]){
-    if (!nodeOk(i, j)) continue;
+    if (!liveNode(i, j)) continue;
     const nx = i * P, nz = j * P;
     if (!(Math.abs(nx - x) < HALF + 1 || Math.abs(nz - z) < HALF + 1)) continue;
     const behind = ((nx - x) * fx + (nz - z) * fz) < -8 ? 60 : 0;
@@ -47,8 +53,12 @@ function drawMap(t){
   c.fillStyle = '#5c8a4c'; for (const b of blocks) if (b.type === 'park') c.fillRect(b.x0, b.z0, b.x1 - b.x0, b.z1 - b.z0);
   c.fillStyle = '#3b4f66'; for (const b of blocks) if (b.type === 'lot') c.fillRect(b.x0, b.z0, b.x1 - b.x0, b.z1 - b.z0);
   c.strokeStyle = '#8796a8'; c.lineWidth = W; c.lineCap = 'square'; c.beginPath();
-  for (let i = 0; i <= N; i++){ c.moveTo(i * P, 0); c.lineTo(i * P, SIZE); c.moveTo(0, i * P); c.lineTo(SIZE, i * P); }
+  for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++){
+    if (edgeOk([i, j], [i + 1, j])){ c.moveTo(i * P, j * P); c.lineTo((i + 1) * P, j * P); }
+    if (edgeOk([i, j], [i, j + 1])){ c.moveTo(i * P, j * P); c.lineTo(i * P, (j + 1) * P); }
+  }
   c.stroke();
+  c.fillStyle = '#6e7c8c'; for (const b of blocks) if (b.galis) for (const q of b.galis) c.fillRect(q.x0, q.z0, q.x1 - q.x0, q.z1 - q.z0);
   if (routePath.length){ c.strokeStyle = '#f6b42c'; c.lineWidth = 4.5; c.lineJoin = 'round'; c.lineCap = 'round'; c.beginPath(); c.moveTo(player.x, player.z); for (const [x, z] of routePath) c.lineTo(x, z); c.stroke(); }
   c.fillStyle = '#e7ecf2'; for (const o of traffic){ c.beginPath(); c.arc(o.x, o.z, 2.2, 0, 7); c.fill(); }
   c.fillStyle = '#d9b27a'; for (const o of cows){ c.beginPath(); c.arc(o.x, o.z, 2, 0, 7); c.fill(); }
@@ -81,6 +91,12 @@ function updateCamera(dt){
     const cfg = [[8.5 + k2 * 1.7, 3.4 + k2 * .7, 5, 1.2], [14 + k2 * 2, 17 + k2, 4, 0], [-(hz - 1.1), player.kind === 'bus' ? 2.7 : player.kind === 'bike' ? 1.75 : 1.5, 20, 1.3]][cam.mode];
     const tx = p.x - fx * cfg[0], tz = p.z - fz * cfg[0], k = cam.mode === 2 ? 1 : 1 - Math.pow(.004, dt);
     cam.x = lerp(cam.x, tx, k); cam.z = lerp(cam.z, tz, k); cam.y = lerp(cam.y, cfg[1], k);
+    // in a narrow gali the chase camera would end up inside a house: pull it in toward the car and lift it a little
+    if (cam.mode === 0 && MOUTHS.length && solidAt(cam.x, cam.z)){
+      const dx = cam.x - p.x, dz = cam.z - p.z, d = Math.hypot(dx, dz); let t = 1;
+      while (t > .15 && solidAt(p.x + dx * t, p.z + dz * t)) t -= .08;
+      cam.x = p.x + dx * t; cam.z = p.z + dz * t; cam.y = Math.max(cam.y, cfg[1] + (1 - t) * 3);
+    }
     const sh = cam.shake; cam.shake = Math.max(0, cam.shake - dt * 1.5);
     camera.position.set(cam.x + (Math.random() - .5) * sh, cam.y + (Math.random() - .5) * sh, cam.z + (Math.random() - .5) * sh);
     camera.lookAt(p.x + fx * cfg[2], cfg[3], p.z + fz * cfg[2]);

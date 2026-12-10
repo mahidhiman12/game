@@ -106,7 +106,7 @@ window.addEventListener('error', e => {
     <div class="levels" id="levels"></div>
     <details class="help">
       <summary>Controls</summary>
-      <p><b>Keyboard:</b> <kbd>W</kbd>/<kbd>↑</kbd> gas, <kbd>S</kbd>/<kbd>↓</kbd> brake, <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> steer, <kbd>E</kbd> shift up / <kbd>Q</kbd> shift down (P · R · N · D), <kbd>H</kbd> horn, <kbd>C</kbd> camera, <kbd>P</kbd> pause, <kbd>R</kbd> restart.<br>
+      <p><b>Keyboard:</b> <kbd>W</kbd>/<kbd>↑</kbd> gas, <kbd>S</kbd>/<kbd>↓</kbd> brake, <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> steer, <kbd>E</kbd> shift up / <kbd>Q</kbd> shift down (P · R · N · D), <kbd>H</kbd> horn, <kbd>C</kbd> camera, <kbd>P</kbd> pause, <kbd>R</kbd> restart, <kbd>`</kbd> cheat codes (Rang Nagar).<br>
       <b>Touch:</b> drag the wheel, press GAS and BRAKE, tap P R N D to change gear. Turn the phone sideways.<br>
       <b>Gears:</b> every mission starts in P. Shift to D to drive and R to reverse. Stop first: the gearbox won't change direction while you're moving. To finish a parking job, stop in the space and shift to P.<br>
       <b>Weather:</b> rain and storms make the road slippery. Brakes need more distance and fast corners slide wide. Fog hides everything past a few car lengths.<br>
@@ -203,6 +203,16 @@ window.addEventListener('error', e => {
   </div>
 </div>
 
+<div id="cheatOv" class="overlay hidden">
+  <div class="panel cheat-panel" role="dialog" aria-labelledby="cheatTitle">
+    <div class="mp-head"><h2 id="cheatTitle">Cheat codes</h2><button class="navb" id="cheatClose" aria-label="Close">×</button></div>
+    <p class="cheat-sub">Secret chits (गुप्त चिट्ठी) are hidden in Rang Nagar, most of them at the dead end of a gali. Drive into one to learn its code. <span id="cheatCount"></span></p>
+    <div class="cheat-in"><input id="cheatIn" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Type a code" aria-label="Cheat code"><button class="btn primary" id="cheatGo">Enter</button></div>
+    <p id="cheatMsg" class="cheat-msg" role="status" aria-live="polite"></p>
+    <ul class="ach-list cheat-list" id="cheatList"></ul>
+  </div>
+</div>
+
 <div id="pauseOv" class="overlay hidden">
   <div class="panel res">
     <h2>Paused</h2>
@@ -210,6 +220,7 @@ window.addEventListener('error', e => {
     <div class="row">
       <button class="btn" id="pMenu">Levels</button>
       <button class="btn" id="pRestart">Restart</button>
+      <button class="btn" id="pCheats">Cheats</button>
       <button class="btn primary" id="pResume">Resume</button>
     </div>
   </div>
@@ -249,6 +260,7 @@ window.addEventListener('error', e => {
 <script src="js/onfoot.js?v=20261210"></script>
 <script src="js/hud.js?v=20261210"></script>
 <script src="js/multiplayer.js?v=20261210"></script>
+<script src="js/cheats.js?v=20261210"></script>
 <script src="js/main.js?v=20261210"></script>
 </body>
 </html>

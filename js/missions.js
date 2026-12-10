@@ -37,12 +37,12 @@ function makeCop(){
 }
 function clearPolice(){ if (police) scene.remove(police.group); police = null; policeObs = []; }
 function trySpawnPolice(L){
-  const p = player; if (Math.abs(p.v) < 3) return;
+  const p = player; if (Math.abs(p.v) < 3 || Cheats.on.vip) return;
   const sh = Math.sin(p.h), ch = Math.cos(p.h); let a, b;
   if (Math.abs(sh) > .85){ const dir = Math.sign(sh), j = Math.round(p.z / P); if (Math.abs(p.z - j * P) > HALF) return; const i = dir > 0 ? Math.ceil(p.x / P + .01) : Math.floor(p.x / P - .01); a = [i - dir, j]; b = [i, j]; }
   else if (Math.abs(ch) > .85){ const dir = Math.sign(ch), i = Math.round(p.x / P); if (Math.abs(p.x - i * P) > HALF) return; const j = dir > 0 ? Math.ceil(p.z / P + .01) : Math.floor(p.z / P - .01); a = [i, j - dir]; b = [i, j]; }
   else return;
-  if (!nodeOk(a[0], a[1]) || !nodeOk(b[0], b[1])) return;
+  if (!edgeOk(a, b)) return;
   const key = a + '>' + b; if (key === policeTry) return;
   const lg = laneGeom(a, b), ps = (p.x - lg.sx) * lg.dx + (p.z - lg.sz) * lg.dz, so = lg.len - 6;
   if (ps > so - 30 || ps < -2) return;
@@ -161,6 +161,7 @@ function followTick(dt){
 function buildJunctionCops(){
   if (!INDIA) return;
   for (const [i, j] of [[2, 2], [4, 4], [3, 2], [2, 4], [4, 1], [6, 6], [7, 3], [3, 7], [6, 2], [5, 7]]){
+    if (degree([i, j]) < 3) continue;
     const x = i * P, z = j * P, grp = new THREE.Group(); grp.position.set(x, 0, z); scene.add(grp);
     const pod = new THREE.Mesh(new THREE.CylinderGeometry(.85, .9, .45, 20), IND.bumpMat); pod.position.y = .225; pod.castShadow = pod.receiveShadow = HIGH; grp.add(pod);
     const pole = new THREE.Mesh(G.box, vm(0x8d949a, .45, .6)); pole.scale.set(.06, 2.4, .06); pole.position.set(.5, .45 + 1.2, 0); grp.add(pole);
@@ -181,6 +182,7 @@ function plateNo(){
   return INDIA ? `RN 0${h % 9 + 1} ${'ABCDEFGH'[h % 8]} ${1000 + h % 9000}` : `MC ${1000 + h % 9000}-${'KLMNPRST'[h % 8]}`;
 }
 function issueChallan(node, offence, fixed, noFlash){
+  if (Cheats.on.vip){ toast('VIP pass dikhaya. No challan!', 'good', 1400); return; }
   const fine = fixed ?? Math.min(400, 50 * 2 ** (reds - 1)), roam = Roam.active(), paid = roam ? 0 : Math.min(fine, save.coins);
   save.coins -= paid; fines += paid; persist(); Desi.onChallan(); if (roam) Roam.onChallan(fine, offence);
   $('chTitle').textContent = INDIA ? 'E-CHALLAN · ई-चालान' : 'TRAFFIC CITATION';
