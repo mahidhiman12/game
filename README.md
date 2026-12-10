@@ -152,3 +152,30 @@ later files is fine once the game is running.
   [Poly Haven](https://polyhaven.com), resized and re-encoded; they add close-up grain on top of the drawn textures.
 - All cars, buildings, people, the other textures, sounds and the two radio tunes are generated in code for this game.
   Songs you add to the radio stay on your own device and are never uploaded.
+
+## Real car models
+
+Every car in the garage, plus traffic and parked cars, is a real 3D model (glTF files in `assets/models`), loaded by
+`js/models.js` with three.js's GLTFLoader, DRACOLoader and BufferGeometryUtils (`js/lib`, from three.js r128). Each
+model is scaled to the real car's length, its wheels are rigged to spin and steer, and its parts are merged by
+material so a street full of them stays cheap to draw. Until a model has downloaded the game shows the drawn car in its
+place. They need the game served over http (`npx serve .`); opened straight from disk the drawn cars are used.
+
+| File | Used for | Model and author | Licence |
+|---|---|---|---|
+| `ferrari.glb`, `ferrari_ao.png` | Ferrari 458 Italia | Ferrari 458 Italia by vicent091036, as packaged in the three.js examples | see https://sketchfab.com/models/57bf6cc56931426e87494f554df1dab6 |
+| `carconcept.glb` | Lumen EV | CarConcept, Khronos glTF Sample Assets, by Eric Chadwick / Darmstadt Graphics Group (from a public-domain model by Unity Fan) | CC BY 4.0 |
+| `porsche.glb` | Vela GT | 1975 Porsche 911 Turbo by Karol Miklas | CC BY 4.0 |
+| `gclass.glb` | Ridgeway SUV, traffic | Mercedes G-class by Lexyc16 | CC BY 4.0 |
+| `sedan80.glb` | Old Rusty, traffic | 80s midsize sedan by Daniel Zhabotinsky | CC BY 4.0 |
+| `jsedan.glb` | Arden Sedan, traffic | Japanese sedan '86 by Daniel Zhabotinsky | CC BY 4.0 |
+| `hatch.glb` | Pip Hatch, traffic | City Compact '95 by Daniel Zhabotinsky | CC BY 4.0 |
+| `pickup.glb`, `van.glb`, `taxi.glb` | traffic | 90s light pickup, old van, old taxicab by Daniel Zhabotinsky | CC BY 4.0 |
+| `ambassador.glb` | Rang Nagar traffic | Hindustan Ambassador by rSquare | CC BY 4.0 |
+
+The CC BY models came from Sketchfab via the Objaverse mirror on Hugging Face; their textures were resized and their
+geometry Draco-compressed with gltf-transform.
+
+To add another car: put its `.glb` in `assets/models`, add an entry to `DEFS` in `js/models.js` (its length in metres,
+which material is paint, the names of its four wheel nodes or `'auto'`), and a car in `CARS` in `js/core.js` with
+`model:` set to that entry's key.

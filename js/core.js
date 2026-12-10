@@ -27,11 +27,50 @@ const inGrid = (i, j) => i >= 0 && j >= 0 && i <= N && j <= N;
 const edgeOk = (a, b) => inGrid(a[0], a[1]) && inGrid(b[0], b[1]) && Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) === 1 && !CUT.has(segKey(a, b));
 const degree = n => DIRS.reduce((k, d) => k + (edgeOk(n, [n[0] + d[0], n[1] + d[1]]) ? 1 : 0), 0);
 const liveNode = (i, j) => inGrid(i, j) && degree([i, j]) > 0;
-const LG = 8, LY = 2.5, LA = 1.5, LCYC = 2 * (LG + LY + LA);
+// Rang Nagar has a road hierarchy like Delhi: a few wide main roads (medians, signals, the metro line over one of them)
+// and quiet colony roads between them. Main roads run along z = MAIN_Z[k] * P (east-west) and x = MAIN_X[k] * P.
+const MAIN_Z = INDIA ? [2, 6] : [], MAIN_X = INDIA ? [4] : [], METRO_X = INDIA ? 4 : -1;
+const onMainSeg = (a, b) => edgeOk(a, b) && (a[1] === b[1] ? MAIN_Z.includes(a[1]) : MAIN_X.includes(a[0]));
+const LG = INDIA ? 11 : 8, LY = 3, LA = 1.5, LCYC = 2 * (LG + LY + LA);
 let worldT = 0;
-const hasLight = n => n[0] > 0 && n[1] > 0 && n[0] < N && n[1] < N && (!CUT.size || degree(n) >= 3);
-function lightState(n, axis){
-  let t = (worldT + ((n[0] * 5 + n[1] * 9) % LCYC)) % LCYC;
+// signals only where they matter: where main roads cross, and at every other full crossroads along a main road.
+// Colony crossings are left to honking and eye contact, like the real thing.
+// gol chakkars (roundabouts): a raised island in the middle of the junction, traffic goes round it
+// (clockwise seen from above, keeping left, as in Delhi). The first one, on a main road, gets a clock tower.
+const ROUNDABOUTS = INDIA ? [[6, 6], [2, 1], [1, 4], [7, 8]] : [];
+const RB_ISLAND = 3.1, RB_RC = 5.3;
+const isRound = n => ROUNDABOUTS.some(r => r[0] === n[0] && r[1] === n[1]);
+// the bazaar: an old-city market street (shops, bunting, crowds, cycle-rickshaws, a gate at each end) along the
+// east-west road at z = BAZAAR.j * P, from x = i0 * P to i1 * P. Traffic crawls through it.
+const BAZAAR = INDIA ? { j:3, i0:3, i1:6, name:'Chandni Chowk', hi:'चाँदनी चौक' } : null;
+const BAZAAR_SEG = new Set();
+if (BAZAAR) for (let i = BAZAAR.i0; i < BAZAAR.i1; i++) if (edgeOk([i, BAZAAR.j], [i + 1, BAZAAR.j])) BAZAAR_SEG.add(segKey([i, BAZAAR.j], [i + 1, BAZAAR.j]));
+const inBazaar = (x, z) => !!BAZAAR && Math.abs(z - BAZAAR.j * P) < HALF + 3 && x > BAZAAR.i0 * P && x < BAZAAR.i1 * P;
+// the flyover: the main road at z = FLY.j * P is lifted over the junctions between nodes i0 and i1. A ramp climbs out of
+// the segment after node i0 and comes down in the one before node i1; the cross roads pass underneath. The game is flat,
+// so whatever is on the flyover carries a height (fy) and only meets other things at about the same height.
+const FLY = INDIA ? (() => { const j = 2, i0 = 2, i1 = 7, H = 6.4, RL = 40, xa = i0 * P + HALF + 3, xb = i1 * P - HALF - 3; return { j, i0, i1, H, RL, xa, xb, z:j * P, half:6.5 }; })() : null;
+const FLY_SEGS = new Set();
+// piers under the deck, in the middle of the road: not inside a junction, where the cross traffic passes
+if (FLY){ FLY.piers = []; for (let x = FLY.xa + FLY.RL + 4; x < FLY.xb - FLY.RL - 3; x += 16){ if (Math.abs(x - Math.round(x / P) * P) < HALF + 2.5) continue; FLY.piers.push(x); } }
+if (FLY) for (let i = FLY.i0; i < FLY.i1; i++) FLY_SEGS.add(segKey([i, FLY.j], [i + 1, FLY.j]));
+// height of the flyover road surface at x (0 off the ends), and its slope
+const flyH = x => !FLY || x <= FLY.xa || x >= FLY.xb ? 0 : Math.min(FLY.H, (x - FLY.xa) / FLY.RL * FLY.H, (FLY.xb - x) / FLY.RL * FLY.H);
+const flySlope = x => !FLY || x <= FLY.xa || x >= FLY.xb ? 0 : x < FLY.xa + FLY.RL ? FLY.H / FLY.RL : x > FLY.xb - FLY.RL ? -FLY.H / FLY.RL : 0;
+// a junction that the flyover passes over (traffic on it goes straight; cross traffic can't turn up onto it)
+const underFly = n => !!FLY && n[1] === FLY.j && n[0] > FLY.i0 && n[0] < FLY.i1;
+const LIGHTS = new Set();
+if (INDIA){
+  for (let i = 1; i < N; i++) for (let j = 1; j < N; j++){
+    const n = [i, j], onH = onMainSeg(n, [i + 1, j]) || onMainSeg(n, [i - 1, j]), onV = onMainSeg(n, [i, j + 1]) || onMainSeg(n, [i, j - 1]);
+    if (isRound(n) || underFly(n)) continue;
+    if ((onH && onV) || ((onH || onV) && degree(n) === 4 && (i + j) % 2 === 0)) LIGHTS.add(i + ',' + j);
+  }
+}
+const hasLight = n => n[0] > 0 && n[1] > 0 && n[0] < N && n[1] < N && (INDIA ? LIGHTS.has(n[0] + ',' + n[1]) : (!CUT.size || degree(n) >= 3));
+// ago: the state `ago` seconds in the past (used to give the player a moment's grace when a light has just gone red)
+function lightState(n, axis, ago){
+  let t = (((worldT - (ago || 0)) + ((n[0] * 5 + n[1] * 9) % LCYC)) % LCYC + LCYC) % LCYC;
   if (axis === 1) t = (t + LCYC / 2) % LCYC;
   return t < LG ? 'g' : t < LG + LY ? 'y' : 'r';
 }
@@ -47,15 +86,22 @@ const mixHex = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), t).getHe
 // content: cars, paints, weather, levels
 // =====================================================================
 const CARS = [
-  { id:'rusty', name:'Old Rusty', price:0, body:'sedan', rusty:true, acc:4.6, top:18.5, brake:11, grip:.85, steer:.9, armor:1.2, fuel:1.4, desc:'A tired old sedan with rust on every panel. Slow, rattly, and it brakes late. Earn coins and replace it.' },
+  { id:'rusty', name:'Old Rusty', price:0, body:'sedan', model:'sedan80', rusty:true, acc:4.6, top:43.3, drag:.00046, brake:11, grip:.85, steer:.9, armor:1.2, fuel:1.4, desc:'A tired old sedan with rust on every panel. Slow, rattly, and it brakes late. Earn coins and replace it.' },
   { id:'bike', name:'Thunder 150 Bike', price:250, vehicle:'bike', acc:7.4, top:24, brake:13, grip:.9, steer:1.3, armor:1.6, fuel:.4, desc:'Thumping single-cylinder bike. Zips through gaps and sips fuel, but every bump hurts.' },
   { id:'auto', name:'Tuk Raja Auto', price:400, vehicle:'auto', acc:4.4, top:15, brake:10.5, grip:.86, steer:1.25, armor:1.25, fuel:.55, desc:'The classic three-wheeler. Turns on a coin, rattles like one, and tops out at 54 km/h.' },
-  { id:'hatch', name:'Pip Hatch', price:500, body:'hatch', acc:6.4, top:23.5, brake:15, grip:1, steer:1, armor:1, fuel:1, desc:'Small, honest and easy to park.' },
-  { id:'sedan', name:'Arden Sedan', price:900, body:'sedan', acc:7, top:26, brake:16.5, grip:1.06, steer:.96, armor:.9, fuel:.95, desc:'Quicker and steadier, with stronger brakes.' },
-  { id:'suv', name:'Ridgeway SUV', price:1300, body:'suv', acc:6.1, top:24, brake:14.5, grip:.96, steer:.9, armor:.5, fuel:1.25, desc:'Heavy and tough. Bumps do half the damage, but it drinks fuel.' },
-  { id:'coupe', name:'Vela GT', price:2000, body:'coupe', acc:9, top:31, brake:19, grip:1.18, steer:1.06, armor:1.1, fuel:1.4, desc:'Fast and sharp in the corners. Thirsty, and fragile in a crash.' },
-  { id:'ev', name:'Lumen EV', price:2600, body:'ev', acc:9.8, top:28, brake:18, grip:1.12, steer:1, armor:.85, fuel:.45, ev:true, desc:'Instant torque, near-silent, and very easy on energy.' },
+  { id:'hatch', name:'Pip Hatch', price:500, body:'hatch', model:'hatch', acc:6.4, top:56, drag:.0005, brake:15, grip:1, steer:1, armor:1, fuel:1, desc:'Small, honest and easy to park.' },
+  { id:'sedan', name:'Arden Sedan', price:900, body:'sedan', model:'jsedan', acc:7, top:65, drag:.00043, brake:16.5, grip:1.06, steer:.96, armor:.9, fuel:.95, desc:'Quicker and steadier, with stronger brakes.' },
+  { id:'suv', name:'Ridgeway SUV', price:1300, body:'suv', model:'gclass', acc:6.1, top:59.6, drag:.00041, brake:14.5, grip:.96, steer:.9, armor:.5, fuel:1.25, desc:'Heavy and tough. Bumps do half the damage, but it drinks fuel.' },
+  { id:'coupe', name:'Vela GT', price:2000, body:'coupe', model:'porsche', acc:9, top:90.3, drag:.00032, brake:19, grip:1.18, steer:1.06, armor:1.1, fuel:1.4, desc:'A classic rear-engined turbo coupe. Fast and sharp in the corners, about 250 km/h flat out. Thirsty, and fragile in a crash.' },
+  { id:'ev', name:'Lumen EV', price:2600, body:'ev', model:'concept', acc:9.8, top:83.1, drag:.00042, brake:18, grip:1.12, steer:1, armor:.85, fuel:.45, ev:true, desc:'Instant torque, near-silent, and very easy on energy.' },
+  // real 3D models (models.js). drag: air resistance per (m/s)^2; the city cars use DRAG
+  { id:'f458', name:'Ferrari 458 Italia', price:6000, body:'coupe', model:'f458', acc:10.5, top:110, drag:.0002, brake:22, grip:1.3, steer:1.08, armor:1.15, fuel:1.8, desc:'Mid-engined V8 supercar. 0 to 100 in 3.3 seconds and over 300 km/h flat out. Very thirsty, and fragile in a crash.' },
 ];
+// the speed a car really settles at: where its push equals rolling resistance plus drag (see updatePlayer)
+const DRAG = .0045;
+// seconds from 0 to 100 km/h, by the same sums
+function zeroTo100(c){ const d = c.drag ?? DRAG; let v = 0, t = 0; while (v < 100 / 3.6 && t < 60){ v += c.acc * (1 - v / c.top) / 60; v = Math.max(0, v - (.55 + d * v * v) / 60); t += 1 / 60; } return t; }
+function realTop(c){ const d = c.drag ?? DRAG; let lo = 0, hi = c.top; for (let k = 0; k < 40; k++){ const m = (lo + hi) / 2; if (c.acc * (1 - m / c.top) > .55 + d * m * m) lo = m; else hi = m; } return lo; }
 const BUS_STATS = { id:'bus', name:'Roadways Bus', acc:3.4, top:17, brake:10, grip:.9, steer:1.15, armor:.4, fuel:1 };
 const PAINTS = [
   { name:'Signal Red', hex:0xb3211a, price:0 }, { name:'Arctic White', hex:0xe6e9ec, price:0, metal:.15 }, { name:'Graphite', hex:0x2a2e33, price:0 },
@@ -141,7 +187,7 @@ LEVELS.push(
   { name:'Auto Race', desc:'Everyone in an auto. Four checkpoints, first one home wins.', goals:['cp','cp','cp','cp'], time:300, traffic:16, cows:4, police:0, race:true, vehicle:'auto', hidden:true, unlockAt:-1 });
 const RACE_LEVEL = LEVELS.length - 4, FREE_LEVEL = LEVELS.length - 3, TAG_LEVEL = LEVELS.length - 2, AUTORACE_LEVEL = LEVELS.length - 1;
 // Free Roam (Rang Nagar only): the open city with jobs, dues, wanted stars and police chases (roam.js)
-if (INDIA) LEVELS.push({ name:'Free Roam', desc:'The whole city is yours. Take jobs, pay your challans, or work for Pappu Bhai and outrun the police.', goals:[], time:99999, traffic:30, cows:9, police:.35, policeMax:99, jaam:{ n:2, every:75, max:3 }, roam:true, hidden:true, unlockAt:-1 });
+if (INDIA) LEVELS.push({ name:'Free Roam', desc:'The whole city is yours. Take jobs, pay your challans, or work for Pappu Bhai and outrun the police.', goals:[], time:99999, traffic:30, cows:9, police:.12, policeMax:99, jaam:{ n:2, every:75, max:3 }, roam:true, hidden:true, unlockAt:-1 });
 const ROAM_LEVEL = LEVELS.findIndex(l => l.roam);
 
 // =====================================================================

@@ -290,7 +290,10 @@ const MP = (() => {
   function buildMesh(d, p){
     const C = carById(d.car), pt = PAINTS[d.paint] || PAINTS[0], kind = d.veh || C.vehicle || 'car';
     let mesh, half, offs, cr;
-    if (kind === 'car'){ mesh = makeCar({ body:C.body, color:pt.hex, metal:pt.metal, kind:'traffic', rusty:C.rusty, roof:pt.roof, art:pt.art }); half = BODY[C.body].len / 2; offs = OFFS; cr = CR; }
+    const real = kind === 'car' && C.model ? CarModels.make(C.model, { color:pt.hex, metal:pt.metal, roof:pt.roof, rusty:C.rusty }) : null;
+    if (C.model && !real) CarModels.load(C.model);
+    if (real){ mesh = real; half = real.userData.half; offs = [-half * .6, 0, half * .6]; cr = CR; }
+    else if (kind === 'car'){ mesh = makeCar({ body:C.body, color:pt.hex, metal:pt.metal, kind:'traffic', rusty:C.rusty, roof:pt.roof, art:pt.art }); half = BODY[C.body].len / 2; offs = OFFS; cr = CR; }
     else { mesh = makeVehicle(kind, { color:pt.hex, roadways:true, top:pt.roof, art:pt.art }); const u = mesh.userData; half = u.half; offs = u.offs; cr = u.cr; }
     const tag = nameTag(p ? p.name : 'Friend', p ? p.color : '#ffffff'); tag.position.y = kind === 'bus' ? 4.4 : kind === 'bike' ? 2.4 : 2.7; mesh.add(tag);
     return { mesh, half, offs, cr, kind, color:p ? p.color : '#ffffff', v:0 };
@@ -298,7 +301,7 @@ const MP = (() => {
   function apply(id, d){
     let r = remotes.get(id);
     if (typeof d.x !== 'number'){ if (r) r.lvl = d.lvl; return; }
-    const key = d.car + '/' + d.paint + '/' + (d.veh || '');
+    const mdl = carById(d.car).model, key = d.car + '/' + d.paint + '/' + (d.veh || '') + (mdl && CarModels.isReady(mdl) ? '/3d' : '');
     if (!r || r.key !== key){
       if (r) scene.remove(r.mesh);
       r = Object.assign(buildMesh(d, roster.find(q => q.id === id)), { id, key, x:d.x, z:d.z, h:d.h, remoteId:id });

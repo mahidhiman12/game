@@ -191,8 +191,8 @@ function finishIndia(IL, cr){
   const edges = [], bumps = [], pots = [], poles = [], wires = [], boards = [], posts = [];
   const segs = [];
   for (let j = 0; j <= N; j++) for (let i = 0; i < N; i++){
-    if (edgeOk([i, j], [i + 1, j])) segs.push({ ax:0, c:j * P, s0:i * P + HALF, s1:(i + 1) * P - HALF, key:'h' + i + ',' + j });
-    if (edgeOk([j, i], [j, i + 1])) segs.push({ ax:1, c:j * P, s0:i * P + HALF, s1:(i + 1) * P - HALF, key:'v' + j + ',' + i });
+    if (edgeOk([i, j], [i + 1, j])) segs.push({ ax:0, c:j * P, s0:i * P + HALF, s1:(i + 1) * P - HALF, key:'h' + i + ',' + j, main:onMainSeg([i, j], [i + 1, j]) });
+    if (edgeOk([j, i], [j, i + 1])) segs.push({ ax:1, c:j * P, s0:i * P + HALF, s1:(i + 1) * P - HALF, key:'v' + j + ',' + i, main:onMainSeg([j, i], [j, i + 1]), metro:j === METRO_X });
   }
   const pos = (sg, along, across) => sg.ax === 0 ? [along, sg.c + across] : [sg.c + across, along];
   const blockOnSide = (sg, side) => { const [x, z] = pos(sg, (sg.s0 + sg.s1) / 2, side * (HALF + 3)); return blockAt(Math.floor(x / P), Math.floor(z / P)); };
@@ -204,7 +204,7 @@ function finishIndia(IL, cr){
       g.rotateY(sg.ax === 0 ? (side > 0 ? 0 : Math.PI) : (side > 0 ? Math.PI / 2 : -Math.PI / 2));
       const [x, z] = pos(sg, mid, side * (HALF - .9)); g.translate(x, .012, z); edges.push(g);
     }
-    if (cr() < .24){
+    if (!sg.main && cr() < .24){
       const along = sg.s0 + 14 + cr() * (len - 28), g = new THREE.BoxGeometry(1.1, .13, W - .2), uv = g.attributes.uv;
       for (let k = 0; k < uv.count; k++) uv.setY(k, uv.getY(k) * 2);
       if (sg.ax === 1) g.rotateY(Math.PI / 2);
@@ -222,7 +222,7 @@ function finishIndia(IL, cr){
       const pts = [];
       for (const a of [sg.s0 + 3, sg.s0 + 19, sg.s0 + 35, sg.s1 - 2]){ let [x, z] = pos(sg, a, side * (HALF + .9)); if (nearMouth(x, z, .8)){ const m = MOUTHS.find(q => x > q.x0 - .8 && x < q.x1 + .8 && z > q.z0 - .8 && z < q.z1 + .8); if (sg.ax === 0) x = x < (m.x0 + m.x1) / 2 ? m.x0 - 1 : m.x1 + 1; else z = z < (m.z0 + m.z1) / 2 ? m.z0 - 1 : m.z1 + 1; } pts.push([x, z]); poles.push([x, z, sg.ax]); }
       for (let k = 0; k + 1 < pts.length; k++) for (const off of [-.6, -.2, .2, .6]){ const ox = sg.ax === 0 ? 0 : off, oz = sg.ax === 0 ? off : 0; wire(wires, pts[k][0] + ox, 8.4, pts[k][1] + oz, pts[k + 1][0] + ox, 8.4, pts[k + 1][1] + oz, .5 + cr() * .35); }
-      for (let k = 0; k < pts.length; k++) if (cr() < .7){
+      for (let k = 0; k < pts.length; k++) if (cr() < .7 && !FLY_SEGS.has(sg.key)){
         const across = cr() < .5 ? -side : side, along = (sg.ax === 0 ? pts[k][0] : pts[k][1]) + (cr() - .5) * 8, [x, z] = pos(sg, along, across * (HALF + 1.7));
         wire(wires, pts[k][0], 8.2, pts[k][1], x, 5 + cr() * 2.5, z, .35 + cr() * .3);
       }
@@ -246,6 +246,7 @@ function finishIndia(IL, cr){
     for (const s2 of [-2.6, 2.6]) boxAt(posts, .16, 2.2, .16, rf.ax === 'x' ? rf.sx + s2 : rf.sx, by + 1.1, rf.ax === 'x' ? rf.sz : rf.sz + s2);
   }
   addMerged(boards, IND.boardMat, true, true); addMerged(posts, IND.railMat, true, true);
+  delhiRoads(segs, pos, cr);
   // temple in the first park, cricket pitch in the second
   const tb = blockAt(PARKS[0][0], PARKS[0][1]), tx = (tb.x0 + tb.x1) / 2, tz = (tb.z0 + tb.z1) / 2;
   const mk = (geo, mat, x, y, z, ry) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (ry) m.rotation.y = ry; m.castShadow = HIGH; m.receiveShadow = HIGH; scene.add(m); return m; };
@@ -257,6 +258,233 @@ function finishIndia(IL, cr){
   const tri = new THREE.Shape(); tri.moveTo(0, 0); tri.lineTo(1.3, -.35); tri.lineTo(0, -.7); tri.lineTo(0, 0);
   mk(new THREE.ShapeGeometry(tri), IND.saffron, tx + .03, 4.3 + 9.8, tz);
   const pb = blockAt(PARKS[1][0], PARKS[1][1]), pitch = new THREE.Mesh(G.mark, IND.pitchMat); pitch.scale.set(3, 1, 20); pitch.position.set((pb.x0 + pb.x1) / 2, .31, (pb.z0 + pb.z1) / 2); pitch.receiveShadow = HIGH; scene.add(pitch);
+}
+// ---------------- Delhi road dressing ----------------
+// Main roads get a raised median (black and yellow kerb, soil, shrubs and small trees) with the odd U-turn cut;
+// one of them carries an elevated metro line on a row of pillars standing in the median, with a station and trains.
+// Every road gets tar patches where it has been dug up and filled in again, and main roads get green direction boards.
+function delhiRoads(segs, pos, cr){
+  const kerbK = [], kerbY = [], soil = [], shrubs = [], patches = [], pillars = [], deck = [], conc = [], boardsG = [], gant = [];
+  const along = (sg, a, w, d) => sg.ax === 0 ? [w, d] : [d, w];   // a box `w` long along the road and `d` across it
+  for (const sg of segs){
+    const len = sg.s1 - sg.s0, mid = (sg.s0 + sg.s1) / 2;
+    // tar patches: darker rectangles, a little skewed
+    for (let k = 0, n = 1 + (cr() * 3 | 0); k < n; k++){
+      const a = sg.s0 + 4 + cr() * (len - 8), o = (cr() - .5) * (W - 3), pw = 1.6 + cr() * 4, pd = 1.2 + cr() * 2.2;
+      const g = new THREE.PlaneGeometry(pw, pd); g.rotateX(-Math.PI / 2); g.rotateY((sg.ax === 0 ? 0 : Math.PI / 2) + (cr() - .5) * .25);
+      const [x, z] = pos(sg, a, o); g.translate(x, .009 + k * .001, z); patches.push(g);
+    }
+    if (!sg.main || FLY_SEGS.has(sg.key)) continue;
+    // the median, broken by a U-turn cut on longer non-metro stretches
+    const MW = sg.metro ? 2.2 : 1.3, runs = !sg.metro && cr() < .5 ? [[sg.s0 + 2.5, mid - 5], [mid + 5, sg.s1 - 2.5]] : [[sg.s0 + 2.5, sg.s1 - 2.5]];
+    for (const [a0, a1] of runs){
+      const n = Math.round(a1 - a0), L = (a1 - a0) / n;
+      for (let k = 0; k < n; k++){ const [x, z] = pos(sg, a0 + (k + .5) * L, 0), [w, d] = along(sg, 0, L, MW); boxAt(k % 2 ? kerbY : kerbK, w, .32, d, x, .16, z); }
+      { const [x, z] = pos(sg, (a0 + a1) / 2, 0), [w, d] = along(sg, 0, a1 - a0 - .3, MW - .3); boxAt(soil, w, .04, d, x, .34, z); }
+      const [xa, za] = pos(sg, a0, -MW / 2), [xb, zb] = pos(sg, a1, MW / 2);
+      MEDIANS.push({ x0:Math.min(xa, xb), x1:Math.max(xa, xb), z0:Math.min(za, zb), z1:Math.max(za, zb) });
+      for (let a = a0 + 1.2; a < a1 - 1; a += 1.6 + cr() * 1.2){
+        if (sg.metro && cr() < .5) continue;
+        const r = .35 + cr() * .3, g = new THREE.IcosahedronGeometry(r, 0); g.scale(1, .8, 1);
+        const [x, z] = pos(sg, a, (cr() - .5) * (MW - .9)); g.translate(x, .36 + r * .6, z); shrubs.push(g);
+      }
+      if (!sg.metro) for (let a = a0 + 6; a < a1 - 4; a += 13 + cr() * 4){ const [x, z] = pos(sg, a, 0); treeSpots.push([x, z, .45 + cr() * .15]); }
+    }
+    // a green direction board over the left-hand carriageway on some stretches
+    if (!sg.metro && cr() < .45){
+      const dir = cr() < .5 ? 1 : -1, a = dir > 0 ? sg.s0 + 9 : sg.s1 - 9, cell = boardsG.length % 4;
+      const g = new THREE.BoxGeometry(5.6, 2.1, .12), uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (cell % 2) * .5 + uv.getX(i) * .5, (cell < 2 ? .5 : 0) + uv.getY(i) * .5);
+      // the side of the road that traffic going `dir` uses (lanes sit at rx * LANE * SIDE, see laneGeom)
+      const ls = (sg.ax === 0 ? 1 : -1) * SIDE * dir, [x, z] = pos(sg, a, ls * 3.6);
+      g.rotateY(sg.ax === 0 ? (dir > 0 ? -Math.PI / 2 : Math.PI / 2) : (dir > 0 ? Math.PI : 0)); g.translate(x, 6.6, z); boardsG.push(g);
+      const [px, pz] = pos(sg, a, ls * (HALF + .6)), [mx, mz] = pos(sg, a, 0);
+      boxAt(gant, .22, 7.7, .22, px, 3.85, pz); boxAt(gant, .2, 7.4, .2, mx, .3 + 3.7, mz);
+      const [bx, bz] = pos(sg, a, ls * (HALF + .6) / 2), [bw, bd] = along(sg, 0, .18, HALF + .8); boxAt(gant, bw, .18, bd, bx, 7.75, bz);
+    }
+  }
+  // the metro: pillars in the median, a box-girder deck the whole length of the line, one station
+  if (METRO_X >= 0){
+    const mx = METRO_X * P, DY = 11.6, z0 = -HALF - 150, z1 = SIZE + HALF + 150;
+    for (const sg of segs) if (sg.metro) for (const a of [sg.s0 + 4, (sg.s0 + sg.s1) / 2, sg.s1 - 4]){
+      const g = new THREE.CylinderGeometry(.8, .8, DY - .9, 14); g.translate(mx, (DY - .9) / 2 + .3, a); pillars.push(g);
+      boxAt(conc, 6.4, 1.2, 1.8, mx, DY - .6 + .3, a);
+    }
+    // the line runs on past the city edge on a few more pillars
+    for (const a of [-HALF - 22, -HALF - 62, -HALF - 102, -HALF - 142, SIZE + HALF + 22, SIZE + HALF + 62, SIZE + HALF + 102, SIZE + HALF + 142]){ const g = new THREE.CylinderGeometry(.8, .8, DY, 14); g.translate(mx, DY / 2, a); pillars.push(g); boxAt(conc, 6.4, 1.2, 1.8, mx, DY - .3, a); }
+    boxAt(deck, 8.6, 1.5, z1 - z0, mx, DY + .3 + .75, (z0 + z1) / 2);
+    for (const sx of [-4.15, 4.15]) boxAt(conc, .3, 1.1, z1 - z0, mx + sx, DY + 1.8 + .55, (z0 + z1) / 2);
+    // stations on three stretches of the line: side platforms with the tracks between them, a roof on posts, columns
+    // down to the road, and on the east footpath a ticket kiosk with a covered stairway up to the platform. Out front,
+    // a parking spot at the kerb (metro.js puts a rental car there).
+    const mSegs = segs.filter(sg => sg.metro), kiosk = [], stair = [];
+    for (const [si, name, hi] of [[1, 'Purani Mandi', 'पुरानी मंडी'], [3, 'Chandni Chowk', 'चाँदनी चौक'], [7, 'Bus Adda', 'बस अड्डा']]){
+      const st = mSegs.find(sg => Math.round(sg.s0 / P) === si); if (!st) continue;
+      const sz = (st.s0 + st.s1) / 2, SL = st.s1 - st.s0 - 6;
+      for (const sx of [-1, 1]){
+        boxAt(conc, 3, 1.2, SL, mx + sx * 5.1, DY + 1.8 + .6, sz);
+        boxAt(conc, .2, 1.1, SL, mx + sx * 6.5, DY + 3 + .55, sz);
+        for (const a of [sz - SL / 2 + 1, sz, sz + SL / 2 - 1]) boxAt(gant, .18, 3.2, .18, mx + sx * 6.3, DY + 3 + 1.6, a);
+      }
+      boxAt(deck, 13.6, .45, SL + 1, mx, DY + 6.4, sz);
+      for (const a of [sz - SL / 2 + 1, sz + SL / 2 - 1]) for (const sx of [-5.6, 5.6]){
+        const g = new THREE.CylinderGeometry(.5, .5, DY + 1.8, 10); g.translate(mx + sx, (DY + 1.8) / 2, a); pillars.push(g);
+        MEDIANS.push({ x0:mx + sx - .5, x1:mx + sx + .5, z0:a - .5, z1:a + .5 });
+      }
+      // the kiosk on the footpath, and the stairway climbing north from its roof to a bridge onto the east platform
+      const kx = mx + HALF + .85, kz = sz + 12, top = DY + 3, z0s = sz + 9.6, z1s = sz - 8, run = z0s - z1s, rise = top - 3.3, ang = Math.atan2(rise, run), len = Math.hypot(run, rise);
+      boxAt(kiosk, 1.5, 3, 5, kx, .3 + 1.5, kz); MEDIANS.push({ x0:kx - .75, x1:kx + .75, z0:kz - 2.5, z1:kz + 2.5 });
+      for (const [dy, th] of [[0, .35], [2.5, .12]]){ const g = new THREE.BoxGeometry(1.5, th, len); g.rotateX(ang); g.translate(kx, 3.3 + rise / 2 + dy, (z0s + z1s) / 2); stair.push(g); }
+      { const g = new THREE.BoxGeometry(.08, 2.5, len); g.rotateX(ang); g.translate(kx + .75, 3.3 + rise / 2 + 1.25, (z0s + z1s) / 2); stair.push(g); }
+      boxAt(stair, 2.2, .35, 3, mx + 7.2, top - .2, z1s - 1.4); boxAt(stair, 2.2, .12, 3, mx + 7.2, top + 2.3, z1s - 1.4);
+      // keep trees and parked scooters out of the way of the stairs and the parking spot
+      for (let k = treeSpots.length - 1; k >= 0; k--){ const [tx, tz] = treeSpots[k]; if (tx > mx + 4 && tx < mx + 11 && tz > sz - 14 && tz < sz + 17) treeSpots.splice(k, 1); }
+      METRO_STATIONS.push({ name, hi, z:sz, half:SL / 2, x:mx, ent:{ x:kx - 1.2, z:kz }, rent:{ x:mx + 5.6, z:sz + 1, h:0 } });
+    }
+    addMerged(kiosk, std(0x2a5fa8, .6), true, true); addMerged(stair, std(0xc9c4ba, .8), true, true);
+    // a METRO board on the road side of each kiosk
+    { const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128; const c2 = cv.getContext('2d');
+      c2.fillStyle = '#1d4f9c'; c2.fillRect(0, 0, 512, 128); c2.fillStyle = '#fff'; c2.textAlign = 'center'; c2.textBaseline = 'middle';
+      c2.font = 'bold 60px sans-serif'; c2.fillText('METRO  मेट्रो', 256, 66);
+      const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; const bm = new THREE.MeshStandardMaterial({ map:t, emissive:0xffffff, emissiveMap:t, emissiveIntensity:.35, roughness:.5 });
+      for (const s of METRO_STATIONS){ const b = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.15), bm); b.position.set(s.ent.x + .44, 3.05, s.ent.z); b.rotation.y = -Math.PI / 2; scene.add(b); } }
+    // trains, one per track, running opposite ways and stopping at every station
+    for (const [track, dir] of [[-1.9, 1], [1.9, -1]]){
+      const tr = makeMetroTrain(); tr.position.set(mx + track, DY + 1.8, dir > 0 ? z0 + 50 : z1 - 50); scene.add(tr);
+      metroTrains.push({ g:tr, dir, z0:z0 + 44, z1:z1 - 44, v:17, wait:0, served:new Set() });
+    }
+  }
+  // direction boards: four fictional destinations drawn on one canvas, the way the hoardings are
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 512; const c2 = cv.getContext('2d');
+  const BOARDS = [['Purani Mandi', 'पुरानी मंडी', '↑'], ['Rang Nagar Metro', 'रंग नगर मेट्रो', '→'], ['Kotwali Chowk', 'कोतवाली चौक', '←'], ['Ring Road', 'रिंग रोड', '↑']];
+  BOARDS.forEach(([en, hi, ar], k) => {
+    const x = (k % 2) * 512, y = k < 2 ? 0 : 256;
+    c2.fillStyle = '#0f6b3a'; c2.fillRect(x, y, 512, 256); c2.strokeStyle = '#ffffff'; c2.lineWidth = 8; c2.strokeRect(x + 12, y + 12, 488, 232);
+    c2.fillStyle = '#ffffff'; c2.textBaseline = 'middle'; c2.font = 'bold 56px sans-serif'; c2.fillText(hi, x + 40, y + 88); c2.font = 'bold 46px sans-serif'; c2.fillText(en, x + 40, y + 168);
+    c2.font = 'bold 110px sans-serif'; c2.fillText(ar, x + 400, y + 128);
+  });
+  const bt = new THREE.CanvasTexture(cv); bt.encoding = THREE.sRGBEncoding; bt.anisotropy = 4;
+  roundaboutIslands(kerbK, kerbY, cr); flyover();
+  addMerged(kerbK, IND.curbK, false, true); addMerged(kerbY, IND.curbY, false, true);
+  addMerged(soil, std(0x6b5a44, .95), false, true); addMerged(shrubs, std(0x3f6b2e, .85), true, true);
+  addMerged(patches, std(0x262729, .88, 0, { polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2 }), false, true);
+  addMerged(pillars, std(0xb9b4aa, .85), true, true); addMerged(conc, std(0xc4bfb5, .85), true, true); addMerged(deck, std(0xaea99f, .8), true, true);
+  addMerged(gant, std(0x8d939a, .5, .6), true, true); addMerged(boardsG, new THREE.MeshStandardMaterial({ map:bt, roughness:.6 }), true, true);
+}
+// gol chakkars: a black and yellow kerb ring, grass, a ring of marigolds and something in the middle. The first one
+// (on a main road) gets a red sandstone clock tower, the others a flagpole flying the tricolour.
+function roundaboutIslands(kerbK, kerbY, cr){
+  const grass = [], flowers = [], stone = [], cream = [], pole = [], flag = [[], [], []], dial = [], disc = [];
+  ROUNDABOUTS.forEach(([i, j], idx) => {
+    const cx = i * P, cz = j * P, n = 28;
+    for (let k = 0; k < n; k++){
+      const a = (k + .5) / n * Math.PI * 2, g = new THREE.BoxGeometry(2 * Math.PI * RB_ISLAND / n + .02, .36, .4);
+      g.rotateY(-a + Math.PI / 2); g.translate(cx + Math.cos(a) * (RB_ISLAND - .2), .18, cz + Math.sin(a) * (RB_ISLAND - .2)); (k % 2 ? kerbY : kerbK).push(g);
+    }
+    { const g = new THREE.CylinderGeometry(RB_ISLAND - .38, RB_ISLAND - .38, .34, 32); g.translate(cx, .17, cz); grass.push(g); }
+    for (let k = 0; k < 22; k++){ const a = k / 22 * Math.PI * 2, r = .22 + cr() * .1, g = new THREE.IcosahedronGeometry(r, 0); g.translate(cx + Math.cos(a) * (RB_ISLAND - 1), .34 + r * .7, cz + Math.sin(a) * (RB_ISLAND - 1)); flowers.push(g); }
+    if (idx === 0){
+      // ghanta ghar: plinth, a tall square shaft with cream bands, the clock room, and a pointed top
+      boxAt(stone, 2.6, .8, 2.6, cx, .34 + .4, cz); boxAt(cream, 2.8, .14, 2.8, cx, 1.2, cz);
+      boxAt(stone, 1.7, 7.2, 1.7, cx, 1.2 + 3.6, cz);
+      for (const y of [3.2, 5.6]) boxAt(cream, 1.82, .16, 1.82, cx, y, cz);
+      boxAt(cream, 2.2, .2, 2.2, cx, 8.5, cz); boxAt(stone, 2, 2.2, 2, cx, 8.6 + 1.1, cz); boxAt(cream, 2.3, .22, 2.3, cx, 10.8, cz);
+      { const g = new THREE.ConeGeometry(1.5, 2.6, 4); g.rotateY(Math.PI / 4); g.translate(cx, 10.9 + 1.3, cz); stone.push(g); }
+      { const g = new THREE.SphereGeometry(.18, 10, 8); g.translate(cx, 12.35, cz); cream.push(g); }
+      for (const [dx, dz, ry] of [[0, 1, 0], [0, -1, Math.PI], [1, 0, Math.PI / 2], [-1, 0, -Math.PI / 2]]){
+        const g = new THREE.CircleGeometry(.72, 28); g.rotateY(ry); g.translate(cx + dx * 1.015, 9.7, cz + dz * 1.015); dial.push(g);
+      }
+    } else {
+      boxAt(stone, 1.1, .6, 1.1, cx, .34 + .3, cz);
+      { const g = new THREE.CylinderGeometry(.06, .09, 8.5, 8); g.translate(cx, .94 + 4.25, cz); pole.push(g); }
+      // three stripes on one flag, hanging off the pole towards +x
+      [[0xff9933], [0xffffff], [0x138808]].forEach((c0, s) => { const g = new THREE.PlaneGeometry(2.1, .46); g.translate(cx + 1.08, 9 - s * .46, cz); flag[s].push(g); });
+      for (const sd of [1, -1]){ const g = new THREE.CircleGeometry(.17, 16); if (sd < 0) g.rotateY(Math.PI); g.translate(cx + 1.08, 8.54, cz + sd * .01); disc.push(g); }
+    }
+  });
+  // clock face: numerals as ticks and two hands stopped at a quarter past ten, like every clock in a photo
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c2 = cv.getContext('2d');
+  c2.fillStyle = '#f4ecd8'; c2.fillRect(0, 0, 256, 256); c2.strokeStyle = '#1d1a16'; c2.lineCap = 'round';
+  for (let k = 0; k < 12; k++){ const a = k / 12 * Math.PI * 2; c2.lineWidth = k % 3 ? 5 : 10; c2.beginPath(); c2.moveTo(128 + Math.sin(a) * 100, 128 - Math.cos(a) * 100); c2.lineTo(128 + Math.sin(a) * 118, 128 - Math.cos(a) * 118); c2.stroke(); }
+  c2.lineWidth = 9; c2.beginPath(); c2.moveTo(128, 128); c2.lineTo(128 - 52, 128 - 30); c2.stroke();
+  c2.lineWidth = 6; c2.beginPath(); c2.moveTo(128, 128); c2.lineTo(128 + 82, 128); c2.stroke();
+  const ct = new THREE.CanvasTexture(cv); ct.encoding = THREE.sRGBEncoding;
+  const dialMat = new THREE.MeshStandardMaterial({ map:ct, roughness:.5, emissive:0xfff2d0, emissiveMap:ct, emissiveIntensity:.15, polygonOffset:true, polygonOffsetFactor:-1 });
+  addMerged(grass, M.parkG, false, true); addMerged(flowers, std(0xf08c12, .8), true, true);
+  addMerged(stone, std(0xa8523a, .85), true, true); addMerged(cream, std(0xe8dcc0, .8), true, true); addMerged(pole, std(0xd8dadc, .35, .7), true, true);
+  [0xff9933, 0xffffff, 0x138808].forEach((c0, s) => addMerged(flag[s], std(c0, .85, 0, { side:THREE.DoubleSide }), true, false));
+  addMerged(dial, dialMat, false, false); addMerged(disc, std(0x0b2a7a, .8, 0, { side:THREE.DoubleSide, polygonOffset:true, polygonOffsetFactor:-1 }), false, false);
+}
+// the flyover: a solid embankment ramp at each end, a deck on piers over the junctions in between, crash barriers
+// along both edges, lane paint on top, and a green board at the foot of each ramp
+function flyover(){
+  if (!FLY) return;
+  const { xa, xb, H, RL, z:FZ, half:FH } = FLY, conc = [], tar = [], paint = [], yel = [], piers = [];
+  const ang = Math.atan2(H, RL), sl = Math.hypot(RL, H);
+  for (const up of [true, false]){
+    // the ramp: a wedge of concrete, extruded across the road
+    const sh = new THREE.Shape(); if (up){ sh.moveTo(xa, 0); sh.lineTo(xa + RL, H); sh.lineTo(xa + RL, 0); } else { sh.moveTo(xb - RL, 0); sh.lineTo(xb - RL, H); sh.lineTo(xb, 0); }
+    sh.closePath();
+    const w = new THREE.ExtrudeGeometry(sh, { depth:FH * 2, bevelEnabled:false }); w.translate(0, 0, FZ - FH); conc.push(w.toNonIndexed());
+    const mid = up ? xa + RL / 2 : xb - RL / 2, a = up ? ang : -ang;
+    { const g = new THREE.PlaneGeometry(sl, FH * 2); g.rotateX(-Math.PI / 2); g.rotateZ(a); g.translate(mid, H / 2 + .025, FZ); tar.push(g); }
+    for (const sd of [-1, 1]){ const g = new THREE.BoxGeometry(sl, .9, .35); g.rotateZ(a); g.translate(mid, H / 2 + .45, FZ + sd * (FH - .17)); conc.push(g); }
+    for (const sd of [-1, 1]){ const g = new THREE.BoxGeometry(sl, .02, .15); g.rotateZ(a); g.translate(mid, H / 2 + .05, FZ + sd * (FH - .8)); yel.push(g); }
+    for (let t = 3; t < sl - 2; t += 6){ const g = new THREE.BoxGeometry(2.6, .02, .18); g.rotateZ(a); const x = (up ? xa : xb) + (up ? 1 : -1) * t * Math.cos(ang); g.translate(x, flyH(x) + .05, FZ); paint.push(g); }
+  }
+  // the deck over the junctions
+  const d0 = xa + RL, d1 = xb - RL;
+  boxAt(conc, d1 - d0, 1.0, FH * 2, (d0 + d1) / 2, H - .5, FZ);
+  { const g = new THREE.PlaneGeometry(d1 - d0, FH * 2); g.rotateX(-Math.PI / 2); g.translate((d0 + d1) / 2, H + .025, FZ); tar.push(g); }
+  for (const sd of [-1, 1]){ boxAt(conc, d1 - d0, .9, .35, (d0 + d1) / 2, H + .45, FZ + sd * (FH - .17)); boxAt(yel, d1 - d0, .02, .15, (d0 + d1) / 2, H + .05, FZ + sd * (FH - .8)); }
+  for (let x = d0 + 2; x < d1 - 2; x += 6) boxAt(paint, 2.6, .02, .18, x, H + .05, FZ);
+  // T-shaped piers
+  for (const x of FLY.piers){ boxAt(piers, 1.4, H - 1.6, 3, x, (H - 1.6) / 2, FZ); boxAt(piers, 1.8, .7, FH * 2 - 1, x, H - 1.35, FZ); }
+  // deck lights: a lamp post on the barrier every 30 m or so
+  for (let x = xa + 20; x < xb - 10; x += 30){ const sd = (Math.round(x / 30) % 2) ? 1 : -1, y = flyH(x); boxAt(piers, .14, 6, .14, x, y + 3, FZ + sd * (FH - .17)); boxAt(piers, .14, .14, 1.6, x, y + 6, FZ + sd * (FH - .9)); }
+  addMerged(conc, std(0xb8b2a6, .88), true, true); addMerged(piers, std(0xaaa59a, .88), true, true);
+  addMerged(tar, std(0x3a3b3e, .9, 0, { polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-1 }), false, true);
+  addMerged(paint, M.white, false, true); addMerged(yel, M.yellow, false, true);
+  // a green board at the foot of each ramp
+  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 256; const c2 = cv.getContext('2d');
+  c2.fillStyle = '#0f6b3a'; c2.fillRect(0, 0, 512, 256); c2.strokeStyle = '#fff'; c2.lineWidth = 8; c2.strokeRect(12, 12, 488, 232);
+  c2.fillStyle = '#fff'; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.font = 'bold 54px "Nirmala UI","Noto Sans Devanagari",sans-serif'; c2.fillText('फ्लाईओवर', 256, 82); c2.font = 'bold 50px sans-serif'; c2.fillText('FLYOVER ↑', 256, 170);
+  const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; const sm = new THREE.MeshStandardMaterial({ map:t, roughness:.6 });
+  for (const [x, f] of [[xa - 6, -1], [xb + 6, 1]]){
+    // the board faces traffic coming towards the ramp, on that traffic's side of the road
+    const zs = FZ + f * SIDE * 5.4, b = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.3), sm); b.position.set(x, 4.3, zs); b.rotation.y = f > 0 ? Math.PI / 2 : -Math.PI / 2; scene.add(b);
+    const pole = new THREE.Mesh(G.box, M.darkMetal); pole.scale.set(.12, 3.7, .12); pole.position.set(x + f * .1, 1.85, zs); scene.add(pole);
+  }
+}
+// a four-car metro train, facing +z, wheels at y = 0
+let trainMats = null;
+function makeMetroTrain(){
+  const m = trainMats || (trainMats = { steel:std(0xc9ced3, .35, .7), stripe:std(0xc2272d, .5), glass:std(0x1d2a33, .15, .3) }), tr = new THREE.Group();
+  for (let c = 0; c < 4; c++){
+    const zc = (c - 1.5) * 21.5, body = new THREE.Mesh(G.box, m.steel); body.scale.set(3, 3.3, 21); body.position.set(0, 1.85, zc); body.castShadow = HIGH; tr.add(body);
+    for (const sx of [-1.51, 1.51]){
+      const w = new THREE.Mesh(G.box, m.glass); w.scale.set(.04, 1.1, 19); w.position.set(sx, 2.35, zc); tr.add(w);
+      const r = new THREE.Mesh(G.box, m.stripe); r.scale.set(.04, .28, 21); r.position.set(sx, 1.35, zc); tr.add(r);
+    }
+  }
+  return tr;
+}
+// metro trains: run the length of the line, slow into each station in turn, wait, and go on
+function updateMetro(dt){
+  for (const t of metroTrains){
+    if (t.hold) continue;   // metro.js has borrowed this track for your ride
+    const z = t.g.position.z;
+    let target = 17, st = null, best = Infinity;
+    for (const s of METRO_STATIONS){ const a = (s.z - z) * t.dir; if (a > -3 && a < best && !t.served.has(s)){ best = a; st = s; } }
+    if (st){
+      target = Math.min(17, Math.sqrt(2 * 1.5 * Math.max(0, best)));
+      if (best < .6 && t.v < .4){ t.wait += dt; target = 0; if (t.wait > 8){ t.served.add(st); t.wait = 0; } }
+    }
+    t.v = approach(t.v, target, (target > t.v ? 1.1 : 2.6) * dt);
+    t.g.position.z += t.v * t.dir * dt;
+    // off the end of the line (out past the city wall, behind the trees): start the next run from the other end
+    if ((t.dir > 0 && t.g.position.z > t.z1) || (t.dir < 0 && t.g.position.z < t.z0)){ t.g.position.z = t.dir > 0 ? t.z0 : t.z1; t.served.clear(); t.v = 17; }
+  }
 }
 const LOTS = [[1,1],[4,3],[2,5],[5,0],[7,2],[6,6],[1,8],[8,5],[3,7]], PARKS = [[3,1],[0,4],[5,5],[7,4],[2,7],[6,8]];
 const has = (arr, i, j) => arr.some(a => a[0] === i && a[1] === j);
@@ -276,7 +504,13 @@ const blockAt = (i, j) => (i < 0 || j < 0 || i >= N || j >= N) ? null : cellBloc
 // A mohalla is a ring of houses facing the main roads, and inside it rows of houses facing narrow galis. A house built
 // across a gali makes a dead end, short cross-galis link the galis to each other, and gaps in the ring let them out onto
 // the roads. Collision uses b.rects (solid pieces) instead of the whole block; b.galis are the open lanes.
-const GALI = 5.2, RING = 14.8, MOUTHS = [], GALI_LAMPS = [];
+// FLARE widens each opening in the outer ring of houses, so a car turning in off the main road funnels into the gali
+// instead of catching on the corner houses
+// raised medians on the main roads: solid for the player (game.js collide) and drawn in finishIndia
+const MEDIANS = [];
+let metroTrains = [];
+const METRO_STATIONS = [];   // { name, hi, z, half, x, ent:{x, z} (kiosk door, on the footpath), rent:{x, z, h} (kerb spot) }
+const GALI = 5.2, RING = 14.8, FLARE = 1.3, MOUTHS = [], GALI_LAMPS = [];
 const nearMouth = (x, z, pad) => MOUTHS.some(m => x > m.x0 - pad && x < m.x1 + pad && z > m.z0 - pad && z < m.z1 + pad);
 const solidRects = b => b.rects || [b];
 // the solid piece of a block under a point, or null
@@ -326,23 +560,26 @@ function layoutMohalla(b){
   link();
   for (let i = 0; i < segs.length; i++) if (find(i) !== find(OUT)){ if (segs[i].a === iu0) segs[i].open0 = true; else segs[i].open1 = true; link(); }
 
-  const rects = [], galis = [], rows = [], mouths = [];
+  const rects = [], galis = [], rows = [], mouths = [], flares = [];
   // dead ends: the closed end of a stretch of gali (the cheat chits hide in some of them)
   const nooks = [];
   for (const g of segs){ if (!g.open0) nooks.push(alongX ? [g.a + 2.6, c(g.k)] : [c(g.k), g.a + 2.6]); if (!g.open1) nooks.push(alongX ? [g.b - 2.6, c(g.k)] : [c(g.k), g.b - 2.6]); }
   const cv0 = side0.map(p => [p - H, p + H]), cv1 = side1.map(p => [p - H, p + H]);
   const ce0 = segs.filter(g => g.open0).map(g => [c(g.k) - H, c(g.k) + H]), ce1 = segs.filter(g => g.open1).map(g => [c(g.k) - H, c(g.k) + H]);
+  // the ring's openings are wider than the gali itself (a funnel), so turning in off the road doesn't snag a corner
+  const flare = cs => cs.map(([a, e]) => [a - FLARE, e + FLARE]);
+  const rv0 = flare(cv0), rv1 = flare(cv1), re0 = flare(ce0), re1 = flare(ce1);
   // the ring: solid bands along the four edges, with gaps where galis come out
-  for (const [a, e] of cutSpan(U0, U1, cv0)) rects.push(rect(a, e, V0, iv0));
-  for (const [a, e] of cutSpan(U0, U1, cv1)) rects.push(rect(a, e, iv1, V1));
-  for (const [a, e] of cutSpan(iv0, iv1, ce0)) rects.push(rect(U0, iu0, a, e));
-  for (const [a, e] of cutSpan(iv0, iv1, ce1)) rects.push(rect(iu1, U1, a, e));
+  for (const [a, e] of cutSpan(U0, U1, rv0)) rects.push(rect(a, e, V0, iv0));
+  for (const [a, e] of cutSpan(U0, U1, rv1)) rects.push(rect(a, e, iv1, V1));
+  for (const [a, e] of cutSpan(iv0, iv1, re0)) rects.push(rect(U0, iu0, a, e));
+  for (const [a, e] of cutSpan(iv0, iv1, re1)) rects.push(rect(iu1, U1, a, e));
   // rows: ax is the direction the street in front runs, fixed/out place the shop fronts (as in indiaHouse)
   const axU = alongX ? 'x' : 'z', axV = alongX ? 'z' : 'x', dRing = RING - 1.6 - .3;
-  rows.push({ ax:axU, fixed:V0 + 1.6, out:-1, from:U0 + 1.6, to:U1 - 1.6, cuts:cv0, depth:dRing, floors:[2, 5] });
-  rows.push({ ax:axU, fixed:V1 - 1.6, out:1, from:U0 + 1.6, to:U1 - 1.6, cuts:cv1, depth:dRing, floors:[2, 5] });
-  rows.push({ ax:axV, fixed:U0 + 1.6, out:-1, from:iv0, to:iv1, cuts:ce0, depth:dRing, floors:[2, 5] });
-  rows.push({ ax:axV, fixed:U1 - 1.6, out:1, from:iv0, to:iv1, cuts:ce1, depth:dRing, floors:[2, 5] });
+  rows.push({ ax:axU, fixed:V0 + 1.6, out:-1, from:U0 + 1.6, to:U1 - 1.6, cuts:rv0, depth:dRing, floors:[2, 5] });
+  rows.push({ ax:axU, fixed:V1 - 1.6, out:1, from:U0 + 1.6, to:U1 - 1.6, cuts:rv1, depth:dRing, floors:[2, 5] });
+  rows.push({ ax:axV, fixed:U0 + 1.6, out:-1, from:iv0, to:iv1, cuts:re0, depth:dRing, floors:[2, 5] });
+  rows.push({ ax:axV, fixed:U1 - 1.6, out:1, from:iv0, to:iv1, cuts:re1, depth:dRing, floors:[2, 5] });
   // house rows on both sides of every gali, broken where cross-galis and exits pass
   for (let k = 0; k < n; k++){
     const lowCuts = cross.filter(q => q[0] === k - 1).map(q => [q[1] - H, q[1] + H]).concat(k === 0 ? cv0 : []);
@@ -363,15 +600,15 @@ function layoutMohalla(b){
   for (const g of segs){
     const a = g.open0 ? U0 : g.a, e = g.open1 ? U1 : g.b; galis.push(rect(a, e, c(g.k) - H, c(g.k) + H));
     for (let t = g.a + 9, sd = 1; t < g.b - 4; t += 21, sd = -sd) lamp(t, c(g.k) + sd * (H - .35), 0, -sd);
-    if (g.open0) mouths.push(rect(U0, U0 + 3, c(g.k) - H, c(g.k) + H));
-    if (g.open1) mouths.push(rect(U1 - 3, U1, c(g.k) - H, c(g.k) + H));
+    if (g.open0){ mouths.push(rect(U0, U0 + 3, c(g.k) - H - FLARE, c(g.k) + H + FLARE)); flares.push(rect(U0, iu0, c(g.k) - H - FLARE, c(g.k) + H + FLARE)); }
+    if (g.open1){ mouths.push(rect(U1 - 3, U1, c(g.k) - H - FLARE, c(g.k) + H + FLARE)); flares.push(rect(iu1, U1, c(g.k) - H - FLARE, c(g.k) + H + FLARE)); }
   }
   for (const [k, p] of cross) galis.push(rect(p - H, p + H, c(k) + H, c(k + 1) - H));
-  for (const p of side0){ galis.push(rect(p - H, p + H, V0, c(0) - H)); mouths.push(rect(p - H, p + H, V0, V0 + 3)); }
-  for (const p of side1){ galis.push(rect(p - H, p + H, c(n - 1) + H, V1)); mouths.push(rect(p - H, p + H, V1 - 3, V1)); }
+  for (const p of side0){ galis.push(rect(p - H, p + H, V0, c(0) - H)); mouths.push(rect(p - H - FLARE, p + H + FLARE, V0, V0 + 3)); flares.push(rect(p - H - FLARE, p + H + FLARE, V0, iv0)); }
+  for (const p of side1){ galis.push(rect(p - H, p + H, c(n - 1) + H, V1)); mouths.push(rect(p - H - FLARE, p + H + FLARE, V1 - 3, V1)); flares.push(rect(p - H - FLARE, p + H + FLARE, iv1, V1)); }
   // people on foot walk up to the shop fronts: the solid pieces, pulled in from the main road like a normal block
   const foot = rects.map(q => ({ x0:q.x0 === b.x0 ? q.x0 + 1.6 : q.x0, x1:q.x1 === b.x1 ? q.x1 - 1.6 : q.x1, z0:q.z0 === b.z0 ? q.z0 + 1.6 : q.z0, z1:q.z1 === b.z1 ? q.z1 - 1.6 : q.z1 }));
-  Object.assign(b, { rects, galis, rows, mouths, foot, nooks }); MOUTHS.push(...mouths);
+  Object.assign(b, { rects, galis, rows, mouths, flares, foot, nooks }); MOUTHS.push(...mouths);
 }
 for (const b of blocks) if (b.mohalla) layoutMohalla(b);
 function flat(w, d, mat, x, y, z){ const m = new THREE.Mesh(G.mark, mat); m.scale.set(w, 1, d); m.position.set(x, y, z); m.receiveShadow = HIGH; scene.add(m); return m; }
@@ -402,6 +639,8 @@ function mark(list, x, z, alongX, width, length, y){ list.push(new THREE.Matrix4
       // raised pavement only under the houses; the galis are paved at road level
       for (const q of b.rects) boxAt(L.walk, q.x1 - q.x0, .3, q.z1 - q.z0, (q.x0 + q.x1) / 2, .15, (q.z0 + q.z1) / 2);
       for (const q of b.galis) boxAt(L.gali, q.x1 - q.x0, .03, q.z1 - q.z0, (q.x0 + q.x1) / 2, .015, (q.z0 + q.z1) / 2);
+      // the funnel at each opening sits a hair lower so it doesn't flicker where it overlaps the gali
+      for (const q of b.flares) boxAt(L.gali, q.x1 - q.x0, .03, q.z1 - q.z0, (q.x0 + q.x1) / 2, .011, (q.z0 + q.z1) / 2);
     } else boxAt(b.type === 'park' ? L.park : L.walk, SX, .3, SZ, cx, .15, cz);
     if (INDIA) indiaCurb(b, IL); else {
     boxAt(L.curb, S, .34, .38, cx, .17, b.z0 + .19); boxAt(L.curb, S, .34, .38, cx, .17, b.z1 - .19);
@@ -451,10 +690,11 @@ function mark(list, x, z, alongX, width, length, y){ list.push(new THREE.Matrix4
   for (let j = 0; j <= N; j++) for (let i = 0; i < N; i++){
     const s = i * P + HALF, e = (i + 1) * P - HALF;
     const hOk = edgeOk([i, j], [i + 1, j]), vOk = edgeOk([j, i], [j, i + 1]);
-    for (let t = s + 5.5; t < e - 4; t += INDIA ? 7 : 5){ if (hOk) mark(INDIA ? whiteMarks : yellowMarks, t, j * P, true, .2, 2.6); if (vOk) mark(INDIA ? whiteMarks : yellowMarks, j * P, t, false, .2, 2.6); }
+    const hPaint = hOk && (!INDIA || (!onMainSeg([i, j], [i + 1, j]) && (i * 7 + j * 13) % 10 < 3)), vPaint = vOk && (!INDIA || (!onMainSeg([j, i], [j, i + 1]) && (j * 11 + i * 5) % 10 < 3));
+    for (let t = s + 5.5; t < e - 4; t += INDIA ? 7 : 5){ if (hPaint) mark(INDIA ? whiteMarks : yellowMarks, t, j * P, true, .2, 2.6); if (vPaint) mark(INDIA ? whiteMarks : yellowMarks, j * P, t, false, .2, 2.6); }
   }
   for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) for (const [dx, dz] of DIRS){
-    const ni = i + dx, nj = j + dz; if (!edgeOk([i, j], [ni, nj])) continue;
+    const ni = i + dx, nj = j + dz; if (!edgeOk([i, j], [ni, nj]) || (INDIA && !hasLight([i, j]))) continue;
     const px = i * P + dx * (HALF + 1.6), pz = j * P + dz * (HALF + 1.6);
     for (let o = -HALF + 1.2; o <= HALF - 1.2; o += 1.3){ if (dx) mark(whiteMarks, px, pz + o, true, .6, 2.6); else mark(whiteMarks, px + o, pz, false, .6, 2.6); }
   }

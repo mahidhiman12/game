@@ -4,7 +4,7 @@
 // mission tick
 // =====================================================================
 // ---------------- traffic police, chase target, driving test ----------------
-let police = null, policeCool = 8, policeCount = 0, policeTry = '', lastCheckHits = 0, policeObs = [], jcops = [], fixedObs = [];
+let lineMem = null, police = null, policeCool = 8, policeCount = 0, policeTry = '', lastCheckHits = 0, policeObs = [], jcops = [], fixedObs = [];
 let testScore = 100, overT = 0, legLeft = 0, lostT = 0, followTarget = null;
 const COP_NAMES = INDIA ? ['Havaldar Ram Singh', 'Constable Meena Yadav', 'SI Rakesh Chauhan', 'Constable Pooja Rawat'] : ['Officer Dana Reyes', 'Officer Sam Okafor', 'Sergeant Lee Park', 'Officer Jo Martin'];
 const cargoRuined = L => 'The ' + L.fragile + (L.fragile === 'pizza' ? ' is' : ' are') + ' ruined! Drive smoother next time.';
@@ -42,7 +42,7 @@ function trySpawnPolice(L){
   if (Math.abs(sh) > .85){ const dir = Math.sign(sh), j = Math.round(p.z / P); if (Math.abs(p.z - j * P) > HALF) return; const i = dir > 0 ? Math.ceil(p.x / P + .01) : Math.floor(p.x / P - .01); a = [i - dir, j]; b = [i, j]; }
   else if (Math.abs(ch) > .85){ const dir = Math.sign(ch), i = Math.round(p.x / P); if (Math.abs(p.x - i * P) > HALF) return; const j = dir > 0 ? Math.ceil(p.z / P + .01) : Math.floor(p.z / P - .01); a = [i, j - dir]; b = [i, j]; }
   else return;
-  if (!edgeOk(a, b)) return;
+  if (!edgeOk(a, b) || FLY_SEGS.has(segKey(a, b))) return;
   const key = a + '>' + b; if (key === policeTry) return;
   const lg = laneGeom(a, b), ps = (p.x - lg.sx) * lg.dx + (p.z - lg.sz) * lg.dz, so = lg.len - 6;
   if (ps > so - 30 || ps < -2) return;
@@ -50,7 +50,7 @@ function trySpawnPolice(L){
   if (Math.random() > (L.police ?? (INDIA ? .22 : .12))) return;
   const cx = lg.sx + lg.dx * so, cz = lg.sz + lg.dz * so;
   if (goals.some(g => g.kind !== 'follow' && Math.hypot(g.x - cx, g.z - cz) < 25)) return;
-  spawnPolice(a, b, lg, so);
+  spawnPolice(a, b, lg, so); Roam.interrupted();
 }
 function spawnPolice(a, b, lg, so){
   const grp = new THREE.Group(); scene.add(grp);
@@ -72,7 +72,7 @@ function spawnPolice(a, b, lg, so){
 }
 function updatePolice(dt){
   const L = LEVELS[curLevel];
-  if (!police){ if (L.police === 0 || L.follow) return; policeCool -= dt; if (policeCool <= 0 && policeCount < (L.policeMax ?? 2)) trySpawnPolice(L); return; }
+  if (!police){ if (L.police === 0 || L.follow) return; policeCool -= dt; if (policeCool <= 0 && policeCount < (L.policeMax ?? 2) && Roam.mayInterrupt()) trySpawnPolice(L); return; }
   const pc = police, lg = pc.lg, p = player;
   pc.lights[0].visible = Math.floor(worldT * 4) % 2 === 0; pc.lights[1].visible = !pc.lights[0].visible;
   const arm = pc.cop.userData.arm; arm.rotation.x = approach(arm.rotation.x, pc.phase === 'signal' || pc.phase === 'talk' ? -2.7 : 0, 6 * dt);
@@ -90,7 +90,7 @@ function updatePolice(dt){
   if (ps > pc.so - .5 && Math.abs(p.v) > 1.5) evadePolice();
 }
 function evadePolice(){
-  const L = LEVELS[curLevel]; police.phase = 'done'; policeCool = 20; $('parkMeter').classList.add('hidden');
+  const L = LEVELS[curLevel]; police.phase = 'done'; policeCool = L.roam ? 100 : 20; $('parkMeter').classList.add('hidden');
   issueChallan(police.b, "Didn't stop for police", 150, true);
   if (L.test) testDeduct(40, "You didn't stop for the police");
   if (L.strict) finish(false, 'You drove straight through a police checkpoint.');
@@ -138,7 +138,7 @@ function argueCop(){
   const d = police.total * 2; Sound.whistle();
   showCop(INDIA ? 'Bahas karoge? Ab double challan!' : 'Arguing with me? That just doubled your fine.', INDIA ? 'Arguing with me? Now it is double.' : '', [['Double challan', money(d)]], [['Pay ' + money(d), () => payCop(d), true]]);
 }
-function closeCop(){ $('police').classList.add('hidden'); if (police) police.phase = 'done'; lastCheckHits = hits; policeCool = 25; if (state === 'police') state = 'play'; }
+function closeCop(){ $('police').classList.add('hidden'); if (police) police.phase = 'done'; lastCheckHits = hits; policeCool = LEVELS[curLevel].roam ? 100 : 25; if (state === 'police') state = 'play'; }
 function addTarget(ln, sv){
   const c = { a:ln.a, b:ln.b, lg:ln.lg, s:sv, mode:'lane', v:0, cruise:9.5, wait:0, ghost:0, stun:3.4, traffic:true, braking:false, lat:0, latT:0, latTimer:99, target:true };
   if (LEVELS[curLevel].baraat){ c.mesh = Desi.makeBaraat(); const u = c.mesh.userData; Object.assign(c, { half:u.half, cr:u.cr, offs:u.offs, kind:'baraat', cruise:2.7, stun:4, baraat:true }); }
@@ -161,7 +161,7 @@ function followTick(dt){
 function buildJunctionCops(){
   if (!INDIA) return;
   for (const [i, j] of [[2, 2], [4, 4], [3, 2], [2, 4], [4, 1], [6, 6], [7, 3], [3, 7], [6, 2], [5, 7]]){
-    if (degree([i, j]) < 3) continue;
+    if (degree([i, j]) < 3 || isRound([i, j])) continue;
     const x = i * P, z = j * P, grp = new THREE.Group(); grp.position.set(x, 0, z); scene.add(grp);
     const pod = new THREE.Mesh(new THREE.CylinderGeometry(.85, .9, .45, 20), IND.bumpMat); pod.position.y = .225; pod.castShadow = pod.receiveShadow = HIGH; grp.add(pod);
     const pole = new THREE.Mesh(G.box, vm(0x8d949a, .45, .6)); pole.scale.set(.06, 2.4, .06); pole.position.set(.5, .45 + 1.2, 0); grp.add(pole);
@@ -208,16 +208,32 @@ function updateMission(dt){
   if (L.legTime){ legLeft -= dt; if (legLeft <= 0){ legLeft = 0; return finish(false, 'Too slow. The ' + L.fragile + ' went cold.'); } }
   if (L.test && L.speedLimit){ if (Math.abs(player.v) * 3.6 > L.speedLimit + 2){ overT += dt; if (overT > 1.5){ overT = 0; testDeduct(5, 'Too fast'); if (state !== 'play') return; } } else overT = Math.max(0, overT - dt); }
   if (fuel !== null && fuel <= 0 && Math.abs(player.v) < .3) return finish(false, 'Out of fuel. Ease off the gas and avoid top speed.');
-  const ni = Math.round(player.x / P), nj = Math.round(player.z / P);
-  const inside = Math.abs(player.x - ni * P) < HALF - 1 && Math.abs(player.z - nj * P) < HALF - 1;
-  if (inside && !wasInside && hasLight([ni, nj]) && Math.abs(player.v) > 1.5){
-    const axis = Math.abs(Math.sin(player.h)) > Math.abs(Math.cos(player.h)) ? 0 : 1;
-    if (lightState([ni, nj], axis) === 'r'){
-      reds++; issueChallan([ni, nj]); Desi.onRed();
-      if (L.test){ testDeduct(30, 'You jumped a red light'); if (state !== 'play') return; }
-      if (L.strict) return finish(false, 'You ran a red light. On this job that ends the shift.');
+  const ni = Math.round(player.x / P), nj = Math.round(player.z / P), lx = player.x - ni * P, lz = player.z - nj * P;
+  const inside = Math.abs(lx) < HALF - 1 && Math.abs(lz) < HALF - 1;
+  // Red light rule, judged the way a traffic camera does: at the stop line, not at the junction box.
+  //  - You only get a challan if the light was already red (for over a second) when your car crossed the stop line,
+  //    and you then carried on into the junction.
+  //  - Crossed on green or yellow? Then you are allowed through, however long you take to clear the box.
+  //  - Stopped a little over the line, or crept up while waiting? Backing off behind the line clears it, and so
+  //    does simply waiting there for the green.
+  if (hasLight([ni, nj]) && !inside){
+    const alongX = Math.abs(lz) < HALF && Math.abs(lx) >= HALF - 1, alongZ = Math.abs(lx) < HALF && Math.abs(lz) >= HALF - 1;
+    if (alongX || alongZ){
+      const axis = alongX ? 0 : 1, d = alongX ? Math.abs(lx) : Math.abs(lz), key = ni + ',' + nj + ',' + axis, LINE = HALF + 2.2;
+      if (lineMem && lineMem.key === key){
+        if (lineMem.d >= LINE && d < LINE) lineMem.red = lightState([ni, nj], axis) === 'r' && lightState([ni, nj], axis, 1.2) === 'r';
+        else if (d >= LINE || lightState([ni, nj], axis) === 'g') lineMem.red = false;
+        lineMem.d = d;
+      } else lineMem = { key, axis, d, red:false };
     }
   }
+  if (inside && !wasInside && hasLight([ni, nj]) && lineMem && lineMem.red && lineMem.key.startsWith(ni + ',' + nj + ',') && Math.abs(player.v) > .5){
+    lineMem = null;
+    reds++; issueChallan([ni, nj]); Desi.onRed();
+    if (L.test){ testDeduct(30, 'You jumped a red light'); if (state !== 'play') return; }
+    if (L.strict) return finish(false, 'You ran a red light. On this job that ends the shift.');
+  }
+  if (inside) lineMem = null;
   wasInside = inside;
   if (L.roam){ Roam.update(dt); return; }
   if (L.follow){ followTick(dt); return; }

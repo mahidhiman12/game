@@ -20,6 +20,7 @@ function spawnCows(n, r){
   let tries = 0;
   while (cows.length < n && tries++ < 400){
     const ln = randomLane(r), lg = ln.lg, s = 8 + r() * (lg.len - 16);
+    if (FLY_SEGS.has(segKey(ln.a, ln.b))) continue;
     const x = lg.sx + lg.dx * s + lg.rx * SIDE * 2.6, z = lg.sz + lg.dz * s + lg.rz * SIDE * 2.6;
     if (Math.hypot(x - player.x, z - player.z) < 35) continue;
     if (goals.some(g => Math.hypot(g.x - x, g.z - z) < 18)) continue;
@@ -52,6 +53,7 @@ function ambientHonk(dt){
 }
 function roadHazards(dt){
   const p = player, sp = Math.abs(p.v);
+  if (p.fy > .3){ p.bob = 0; return; }   // up on the flyover: the potholes are down below
   for (const b of BUMPS){
     const along = b.ax === 0 ? p.x - b.x : p.z - b.z, across = b.ax === 0 ? p.z - b.z : p.x - b.x;
     if (Math.abs(across) > HALF + 1 || Math.abs(along) > 6){ b.prev = undefined; continue; }
@@ -86,25 +88,31 @@ function bumpHit(sp){
 }
 
 let wxSlow = 1;
+// traffic on the flyover is lifted to the road surface there
+const carFlyH = c => FLY && c.lg.dx !== 0 && c.a[1] === FLY.j && c.b[1] === FLY.j ? flyH(c.x) : 0;
 function updateTraffic(c, dt){
+  c.fy = carFlyH(c);
   let desired = c.cruise * wxSlow;
   if (c.mode === 'turn'){ if (c.turning) desired = 5.5 * Math.min(1, wxSlow + .1); }
   else {
-    const remain = c.lg.len - c.s; if (c.nextTurn && remain < 16) desired = Math.min(desired, 5.5 + remain * .4);
+    const remain = c.lg.len - c.s; if ((c.nextTurn || isRound(c.b)) && remain < 16) desired = Math.min(desired, 5.5 + remain * .4);
     if (hasLight(c.b) && !c.amb){
       const ls = lightState(c.b, c.lg.dx !== 0 ? 0 : 1), stopAt = c.lg.len - 3.6 - (c.half || 2.1) - c.s;
       if (ls !== 'g' && stopAt > -.4 && (ls === 'r' || stopAt > 4)) desired = Math.min(desired, Math.max(0, stopAt - .2) * .9);
     }
+    // the bazaar: nobody gets out of second gear
+    if (BAZAAR_SEG.has(segKey(c.a, c.b))) desired = Math.min(desired, 4.2);
     if (INDIA){ const arr = BUMP_SEG.get(segKey(c.a, c.b)); if (arr) for (const bp of arr){ const sb = (bp.x - c.lg.sx) * c.lg.dx + (bp.z - c.lg.sz) * c.lg.dz - c.s; if (sb > -1 && sb < 14) desired = Math.min(desired, 3 + Math.max(0, sb) * .45); } }
   }
   const fx = Math.sin(c.h), fz = Math.cos(c.h);
   let block = Infinity, blocker = null;
   const check = o => {
+    if (Math.abs((o.fy || 0) - c.fy) > 2) return;   // one of you is up on the flyover
     const vx = o.x - c.x, vz = o.z - c.z, ah = vx * fx + vz * fz;
     if (ah <= 0 || ah > 18) return;
     if (Math.abs(vx * fz - vz * fx) < ((c.kind === 'bike' || o.kind === 'bike') ? 1.25 : 2.0) && ah < block){ block = ah; blocker = o; }
   };
-  if (!(c.ghost > 0)){ for (const o of traffic) if (o !== c) check(o); for (const o of tobs) check(o); for (const o of jamObs) check(o); for (const o of Foot.tobs) check(o); }
+  if (!(c.ghost > 0)){ for (const o of traffic) if (o !== c) check(o); for (const o of Bazaar.obs) check(o); for (const o of Foot.left) check(o); for (const o of tobs) check(o); for (const o of jamObs) check(o); for (const o of Foot.tobs) check(o); }
   if (state !== 'menu' && state !== 'shop' && !c.noPlayer) check(player);
   if (blocker) desired = Math.min(desired, Math.max(0, (block - (c.half || 2.1) - (blocker.half || 2.1) - 2.3) * 1.3));
   c.blk = blocker;
@@ -127,7 +135,9 @@ function updateTraffic(c, dt){
   advance(c, c.v * dt);
 }
 function syncCar(o, dt, steer){
-  o.mesh.position.set(o.x, 0, o.z); o.mesh.rotation.y = o.h;
+  o.mesh.position.set(o.x, o.fy || 0, o.z); o.mesh.rotation.order = 'YXZ'; o.mesh.rotation.y = o.h;
+  // nose up or down on the flyover ramps
+  o.mesh.rotation.x = o.fy ? -Math.atan(flySlope(o.x) * Math.sin(o.h)) : 0;
   const u = o.mesh.userData;
   if (u.axis === 'x') for (const w of u.wheels) w.rotation.x += o.v * dt / u.wr; else for (const w of u.wheels) w.rotation.z -= o.v * dt / u.wr;
   if (steer !== undefined) for (const f of u.fronts) f.rotation.y = -steer;

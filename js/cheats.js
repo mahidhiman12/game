@@ -25,17 +25,28 @@ const Cheats = (() => {
   const chits = [];
   if (INDIA){
     const r = rng(7311), spots = [];
-    for (const b of blocks) if (b.mohalla){ const nk = b.nooks.length ? b.nooks : b.galis.map(q => [(q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2]); spots.push(nk[r() * nk.length | 0]); }
-    { const tb = blockAt(PARKS[0][0], PARKS[0][1]); spots.push([(tb.x0 + tb.x1) / 2 + 6, (tb.z0 + tb.z1) / 2 + 4]); }
+    // just inside the mouth of a gali, about a metre in from the footpath: drive past slowly along the kerb and you pick it up
+    const inMouth = (b, q) => {
+      const cx = (q.x0 + q.x1) / 2, cz = (q.z0 + q.z1) / 2, e = [[cx - b.x0, 0], [b.x1 - cx, 1], [cz - b.z0, 2], [b.z1 - cz, 3]].sort((u, w) => u[0] - w[0])[0][1];
+      return e === 0 ? [b.x0 + 1.2, cz] : e === 1 ? [b.x1 - 1.2, cz] : e === 2 ? [cx, b.z0 + 1.2] : [cx, b.z1 - 1.2];
+    };
+    for (const b of blocks) if (b.mohalla){
+      if (b.mouths && b.mouths.length) spots.push(inMouth(b, b.mouths[r() * b.mouths.length | 0]));
+      else { const nk = b.nooks.length ? b.nooks : b.galis.map(q => [(q.x0 + q.x1) / 2, (q.z0 + q.z1) / 2]); spots.push(nk[r() * nk.length | 0]); }
+    }
+    { const tb = blockAt(PARKS[0][0], PARKS[0][1]); spots.push([tb.x0 + 1.2, (tb.z0 + tb.z1) / 2]); }   // the park's edge, by the road
     const gold = new THREE.MeshStandardMaterial({ color:col(0xf5c542), emissive:col(0xffb020), emissiveIntensity:1.4, roughness:.35, metalness:.6 });
     const haloM = new THREE.MeshBasicMaterial({ color:0xffd760, transparent:true, opacity:.55, depthWrite:false, toneMapped:false });
     const paper = new THREE.BoxGeometry(.5, .06, .36), halo = new THREE.TorusGeometry(.55, .035, 6, 28), seal = new THREE.CylinderGeometry(.07, .07, .08, 12);
     const sealM = new THREE.MeshStandardMaterial({ color:col(0xb0201a), roughness:.5 });
+    // a tall soft beam of golden light over every chit you haven't found, so you can spot it over the rooftops
+    const beamG = new THREE.CylinderGeometry(.32, .32, 46, 10, 1, true); beamG.translate(0, 23, 0);
+    const beamM = new THREE.MeshBasicMaterial({ color:0xffc83a, transparent:true, opacity:.22, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide, toneMapped:false });
     spots.slice(0, LIST.length).forEach(([x, z], k) => {
-      const g = new THREE.Group(), m = new THREE.Mesh(paper, gold), h = new THREE.Mesh(halo, haloM), s2 = new THREE.Mesh(seal, sealM);
-      s2.position.y = .07; m.add(s2); g.add(m, h); g.position.set(x, 1.1, z); scene.add(g);
+      const g = new THREE.Group(), m = new THREE.Mesh(paper, gold), h = new THREE.Mesh(halo, haloM), s2 = new THREE.Mesh(seal, sealM), beam = new THREE.Mesh(beamG, beamM);
+      s2.position.y = .07; m.add(s2); beam.position.y = -1.1; g.add(m, h, beam); g.position.set(x, 1.1, z); scene.add(g);
       const n = nearestNode(x, z);
-      chits.push({ k, x, z, g, m, h, hint:(k === LIST.length - 1 ? 'Next to the mandir in the park (get out and walk)' : 'At the dead end of a gali near ' + junctionName(n)) });
+      chits.push({ k, x, z, g, m, h, hint:(k === LIST.length - 1 ? 'At the edge of the park, by the road' : 'At the mouth of a gali near ' + junctionName(n)) + '. Drive past slowly along the kerb under the gold beam; it is on the full map (M) too.' });
     });
   }
   function showChits(){ for (const c of chits) c.g.visible = !found(LIST[c.k].id); }
@@ -77,7 +88,7 @@ const Cheats = (() => {
     for (const c of chits){
       if (!c.g.visible) continue;
       c.m.rotation.y += dt * 1.6; c.h.rotation.x = Math.PI / 2; c.h.rotation.z += dt * .8; c.g.position.y = 1.1 + Math.sin(worldT * 2.2 + c.k) * .15;
-      if (state === 'play' && Math.hypot(player.x - c.x, player.z - c.z) < 2.6) collect(c);
+      if (state === 'play' && Math.hypot(player.x - c.x, player.z - c.z) < (Foot.on ? 3.2 : 5.5)) collect(c);
     }
     if (on.loha && live) damage = 0;
     if (on.tanki && live && fuel !== null) fuel = LEVELS[curLevel].fuel ?? fuel;
@@ -89,6 +100,12 @@ const Cheats = (() => {
     } else if (neonDisc) neonDisc.visible = false;
   }
   function levelStart(){ showChits(); }
+  // unfound chits on the minimap: small gold diamonds
+  function drawMap(c){
+    if (!INDIA) return;
+    c.fillStyle = '#ffd23f'; c.strokeStyle = '#3a2a00'; c.lineWidth = 1.2;
+    for (const ch of chits){ if (!ch.g.visible) continue; c.save(); c.translate(ch.x, ch.z); c.rotate(Math.PI / 4); c.fillRect(-3.5, -3.5, 7, 7); c.strokeRect(-3.5, -3.5, 7, 7); c.restore(); }
+  }
 
   // ---------------- the panel ----------------
   const ov = $('cheatOv'), inp = $('cheatIn'), msg = $('cheatMsg');
@@ -119,5 +136,5 @@ const Cheats = (() => {
   $('pCheats').classList.toggle('hidden', !INDIA);
   addEventListener('keydown', e => { if (e.code === 'Backquote' && !e.repeat && !(e.target && e.target.tagName === 'INPUT')){ e.preventDefault(); if (ov.classList.contains('hidden')) open(); else close(); } });
 
-  return { on, nitro, frame, levelStart, use, LIST, chits, open };
+  return { on, nitro, frame, levelStart, drawMap, use, LIST, chits, open, isFound:k => found(LIST[k].id) };
 })();

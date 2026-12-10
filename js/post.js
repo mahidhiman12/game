@@ -111,6 +111,7 @@ const Post = (() => {
     const night = typeof lampLit === 'number' ? lampLit : 0;
     aoMat.uniforms.proj.value.copy(camera.projectionMatrix); aoMat.uniforms.projInv.value.copy(camera.projectionMatrixInverse);
     pass(aoMat, aoRT);
+    blurAO.uniforms.near.value = camera.near; blurAO.uniforms.far.value = camera.far;
     blurAO.uniforms.tAO.value = aoRT.texture; blurAO.uniforms.dir.value.set(1, 0); pass(blurAO, aoRT2);
     blurAO.uniforms.tAO.value = aoRT2.texture; blurAO.uniforms.dir.value.set(0, 1); pass(blurAO, aoRT);
     bright.uniforms.thr.value = 1.6 - night * .8; pass(bright, brRT);

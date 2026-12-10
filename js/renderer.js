@@ -26,7 +26,9 @@ sun.shadow.bias = -0.0004; sun.shadow.normalBias = .03;
 scene.add(sun, sun.target);
 const sunOffset = new THREE.Vector3(60, 110, 40);
 
-function resize(){ const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 75 : 62; camera.updateProjectionMatrix(); }
+function resize(){ const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = camera.userData.fov0 = w < h ? 75 : 62; camera.updateProjectionMatrix(); }
+// widen the view with speed (fast cars), back to normal at city speeds
+function speedFov(sp){ const f = camera.userData.fov0 + clamp((sp - 24) * .22, 0, 13); if (Math.abs(camera.fov - f) > .05){ camera.fov = lerp(camera.fov, f, .08); camera.updateProjectionMatrix(); } }
 addEventListener('resize', resize); resize();
 
 const skyU = {

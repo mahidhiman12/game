@@ -176,6 +176,14 @@ body.india .coins::before{content:"₹";width:auto;height:auto;background:none;b
 
 /* garage */
 #shop{place-items:end center;background:linear-gradient(to top,rgba(8,12,18,.8),rgba(8,12,18,0) 55%)}
+/* wide screens: the panel docks on the right so the car on the turntable stays in view on the left (hud.js shifts the camera) */
+@media (min-width:900px) and (min-aspect-ratio:4/3){
+  #shop{place-items:center end;padding:24px;background:linear-gradient(to left,rgba(8,12,18,.85),rgba(8,12,18,0) 60%)}
+  #shop .shop-panel{width:min(440px,40vw);grid-template-columns:1fr;gap:14px;max-height:calc(100vh - 48px);overflow-y:auto}
+  #shop .swatches{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+  #shop .sw i{width:30px;height:30px}
+  #shop .shop-actions{position:sticky;bottom:-22px;margin:12px -22px -22px;padding:12px 22px 18px;background:rgba(14,19,27,.96);border-top:1px solid var(--line)}
+}
 .shop-panel{width:min(780px,100%);display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:22px}
 .shop-head{display:flex;align-items:center;gap:10px}
 .shop-head h2{font:700 24px/1.05 var(--display);margin:0;text-transform:uppercase;letter-spacing:.04em;flex:1;text-align:center}
@@ -299,3 +307,36 @@ body.roaming .rj{top:calc(108px + env(safe-area-inset-top,0px))}
 .cheat-list li{display:flex;flex-direction:column;gap:2px}
 .cheat-list li .btn{align-self:flex-start;margin-top:6px;padding:6px 12px;font-size:12px}
 .cheat-list li.live{border-color:var(--go);background:rgba(80,200,120,.1)}
+
+/* metro: station card, ride banner, touch button */
+#bMetro{top:calc(46% - 144px);border-color:rgba(176,106,216,.8)}
+#metroCard{position:fixed;left:50%;top:22%;transform:translateX(-50%);width:min(360px,88vw);padding:14px 16px;z-index:30;border-color:rgba(176,106,216,.6)}
+#metroCard small{display:block;font:700 12px var(--display);letter-spacing:.1em;color:#d7a8f0;text-transform:uppercase}
+#metroCard p{margin:6px 0 10px;font:500 15px/1.35 var(--body)}
+#metroCard .col{display:flex;flex-direction:column;gap:8px}
+#metroCard .btn{padding:9px 12px;font-size:14px;text-align:left} #metroCard .btn span{opacity:.75;margin-left:6px}
+#metroBanner{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top,0px));transform:translateX(-50%);padding:10px 16px;z-index:30;display:flex;gap:14px;align-items:center;font:500 15px/1.35 var(--body);border-color:rgba(176,106,216,.6)}
+#metroBanner small{opacity:.8} #metroBanner .btn{padding:6px 12px;font-size:13px}
+
+/* full map */
+#bigMap{position:fixed;inset:0;z-index:40;background:rgba(6,10,14,.72);display:flex;align-items:center;justify-content:center;padding:12px}
+#bigMap.hidden{display:none}
+#bigMap .bm-panel{padding:12px 14px;max-width:96vw;max-height:96vh;display:flex;flex-direction:column;gap:10px}
+#bigMap .bm-head{display:flex;align-items:center;gap:12px} #bigMap .bm-head b{font:700 18px var(--display);letter-spacing:.06em}
+#bigMap .bm-head span{flex:1;opacity:.7;font:500 13px var(--body)} #bigMap .bm-head .btn{padding:6px 12px;font-size:13px}
+#bigMap .bm-body{display:flex;gap:14px;align-items:flex-start;min-height:0}
+#bigMap canvas{width:min(80vh,72vw);height:min(80vh,72vw);border-radius:10px;cursor:zoom-out}
+#bigMap .bm-legend{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:7px;font:500 13px var(--body);white-space:nowrap}
+#bigMap .bm-legend i{display:inline-block;width:22px;height:8px;margin-right:8px;vertical-align:middle;border-radius:2px;background:var(--c)}
+#bigMap .bm-legend i.band{height:10px;border:1px solid #34414f} #bigMap .bm-legend i.dash{height:4px;background:repeating-linear-gradient(90deg,var(--c) 0 7px,transparent 7px 11px)}
+#bigMap .bm-legend i.dot,#bigMap .bm-legend i.stn{width:10px;height:10px;border-radius:50%;margin:0 14px 0 6px} #bigMap .bm-legend i.stn{border:3px solid #b06ad8}
+#bigMap .bm-legend i.arrow{width:0;height:0;border-radius:0;background:none;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:13px solid var(--c);margin:0 12px 0 4px}
+@media (max-width:760px){ #bigMap .bm-body{flex-direction:column} #bigMap canvas{width:min(92vw,70vh);height:min(92vw,70vh)} #bigMap .bm-legend{flex-direction:row;flex-wrap:wrap;gap:6px 12px} }
+#map{pointer-events:auto;cursor:pointer}
+
+/* Free Roam job phone */
+#roamCard .jobs{display:flex;flex-direction:column;gap:6px;margin:8px 0 10px}
+#roamCard .btn.job{display:flex;gap:10px;align-items:center;text-align:left;padding:8px 10px}
+#roamCard .btn.job i{font:700 13px var(--display);font-style:normal;min-width:22px;padding:2px 0;border-radius:5px;background:var(--amber);color:#1a1300;text-align:center}
+#roamCard .btn.job span{display:flex;flex-direction:column} #roamCard .btn.job b{margin:0;color:#fff;font:600 14px var(--body)} #roamCard .btn.job em{font:400 12px/1.3 var(--body);font-style:normal;opacity:.75}
+#roamCard .btn.job.shady{border-color:rgba(255,90,60,.55)} #roamCard .btn.job.shady b{color:#ff9a7c}

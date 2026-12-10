@@ -13,9 +13,9 @@ function frame(now){
   const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now;
   let gas = 0;
   if (state !== 'paused'){
-    readInput(dt); worldT += dt; updateLights();
+    readInput(dt); worldT += dt; updateLights(); updateMetro(dt);
     if (state === 'countdown' || state === 'play' || state === 'result'){
-      for (let s = 0; s < 2; s++){ if (Foot.on){ gas = Foot.step(dt / 2); continue; } gas = updatePlayer(dt / 2); collide(); }
+      for (let s = 0; s < 2; s++){ if (Foot.on){ gas = Foot.step(dt / 2); continue; } gas = updatePlayer(dt / 2); collide(); flyTick(dt / 2); }
       if (state === 'result') player.v *= Math.pow(.2, dt);
       Sound.skid(state === 'play' ? player.skid : 0);
       if (drive.rusty && state === 'play' && lastGas && !gas && player.rpm > 3000 && Math.random() < .6){ Sound.burst(.07, 1500, .35, 5); cam.shake = Math.max(cam.shake, .05); }
@@ -25,7 +25,7 @@ function frame(now){
     if (INDIA){ updateCows(dt); ambientHonk(dt); }
     if (state === 'shop'){ player.v = 0; player.braking = false; }
     if (!Foot.on) syncCar(player, dt, player.steerVis);
-    player.mesh.position.y = player.bob || 0;
+    player.mesh.position.y = (player.fy || 0) + (player.bob || 0);
     player.mesh.rotation.z = player.kind === 'bike' && state !== 'shop' ? clamp(-(player.yaw || 0) * Math.abs(player.v) * .07, -.45, .45) : 0;
     if (hitCool > 0) hitCool -= dt;
     if (state === 'countdown'){
@@ -45,7 +45,7 @@ function frame(now){
   }
   const eKind = state === 'shop' || state === 'menu' ? 'none' : player.kind === 'car' ? (drive.ev ? 'ev' : drive.rusty ? 'rusty' : 'car') : player.kind;
   Sound.engine(player.rpm || 800, gas, state === 'play' || state === 'countdown', eKind);
-  MP.update(dt); Cheats.frame(state === 'paused' ? 0 : dt); Desi.frame(state === 'paused' ? 0 : dt); Life.frame(state === 'paused' ? 0 : dt); Foot.frame(state === 'paused' ? 0 : dt);
+  MP.update(dt); Cheats.frame(state === 'paused' ? 0 : dt); Desi.frame(state === 'paused' ? 0 : dt); Life.frame(state === 'paused' ? 0 : dt); Bazaar.frame(state === 'paused' ? 0 : dt); Foot.frame(state === 'paused' ? 0 : dt); Metro.frame(state === 'paused' ? 0 : dt);
   updateCamera(dt); if (window.__camHold){ camera.position.copy(__camHold.p); camera.lookAt(__camHold.t); } // test hook: hold a fixed shot
   updateWeather(state === 'paused' ? 0 : dt); updateLampLights(dt); updateCarGlows(); updateHud(); drawMap(now);
   Post.render();

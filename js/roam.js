@@ -13,7 +13,7 @@ ACH.push(
 );
 const Roam = (() => {
   const rs = () => save.roam || (save.roam = { due:0, rep:0, heists:0, jobs:0, earned:0, busted:0 });
-  let carry = 0, on = false, heat = 0, evadeT = 0, lastSeen = null, seenNow = false, bustT = 0, spawnT = 0, job = null, offer = null, offerT = 0, nextOffer = 6, askCool = 0, sirenLoud = 0, nearPlace = null, placeHold = 0, stillT = 0;
+  let carry = 0, on = false, heat = 0, evadeT = 0, lastSeen = null, seenNow = false, bustT = 0, spawnT = 0, job = null, offer = null, offerT = 0, nextOffer = 240, quietT = 0, menuOpen = false, metroRun = null, askCool = 0, sirenLoud = 0, nearPlace = null, placeHold = 0, stillT = 0;
   const chasers = [], obs = [], places = [];
   const L = () => LEVELS[curLevel];
   const active = () => on && !!L() && !!L().roam;
@@ -21,6 +21,15 @@ const Roam = (() => {
   const heatStars = () => Math.min(5, Math.floor(heat + 1e-6));
   const stars = () => Math.max(heatStars(), warrant());
   const pick = a => a[Math.random() * a.length | 0];
+  // ---------------- the director: one thing at a time ----------------
+  // Random interruptions (a naka, an ambulance, a jaam ahead, a cold call) ask first. In Free Roam only one may
+  // happen at a time, never while you're on a job, a chase or a call, and each one buys 60 to 90 s of plain driving.
+  function mayInterrupt(){
+    if (!active()) return true;
+    return state === 'play' && quietT <= 0 && !job && !offer && !menuOpen && heatStars() === 0 && !Foot.on && !Metro.riding && !(player.fy > .3);
+  }
+  function interrupted(){ if (active()) quietT = 60 + Math.random() * 30; }
+  const breather = s => { quietT = Math.max(quietT, s); };
   const scatter = () => { for (const c of chasers){ c.leave = true; c.home = { x:clamp(SIZE - player.x, 0, SIZE), z:clamp(SIZE - player.z, 0, SIZE) }; c.age = Math.min(c.age, 5); } };
 
   // ---------------- fixed places: thana, jugaad garage, Pappu Bhai's godown ----------------
@@ -93,7 +102,10 @@ const Roam = (() => {
       const tier = Math.min(HEISTS.length - 1, Math.floor(rs().heists / 2)), h = HEISTS[Math.max(0, tier - (Math.random() < .35 ? 1 : 0))], pay = Math.round(h.loot * .8);
       return { kind:'heist', h, pay, caller:'Pappu Bhai', line:`Ek chhota sa kaam hai. ${h.name}: my boys need a driver while they grab ${h.what}.`, sub:`Your cut ${money(pay)} · ${'★'.repeat(h.stars)} police heat` };
     }
-    const deliv = Math.random() < .55, a = pick(SHOPS), b = deliv ? pick(PEOPLE) : pick(SHOPS.filter(s => s !== a));
+    return makeHonest(Math.random() < .55 ? 'parcel' : 'sawari');
+  }
+  function makeHonest(kind){
+    const deliv = kind === 'parcel', a = pick(SHOPS), b = deliv ? pick(PEOPLE) : pick(SHOPS.filter(s => s !== a));
     return { kind:deliv ? 'parcel' : 'sawari', caller:deliv ? a : pick(PEOPLE), from:a, to:b,
       line:deliv ? `Bhaiya, a parcel from ${a} has to reach ${b}. Jaldi!` : `Please pick me up near ${a}, I'm late for ${b}!`, sub:'Honest work · paid on arrival, less for bumps' };
   }
@@ -110,13 +122,40 @@ const Roam = (() => {
     const ab = card.dataset.abandon === '1'; if (!offer && !ab) return;
     card.classList.add('hidden'); card.dataset.abandon = '';
     if (ab){ if (yes) failJob(job && job.kind === 'heist' ? 'Job dropped. Pappu Bhai: "Agli baar mat aana."' : 'Job dropped.'); return; }
-    const o = offer; offer = null; nextOffer = 35 + Math.random() * 30;
-    if (yes) startJob(o); else toast('Call declined', 'info', 1200);
+    const o = offer; offer = null;
+    if (yes) startJob(o); else { toast('Call declined', 'info', 1200); if (o.metro){ metroRun = null; setGoal(null); } }
+  }
+  // the phone (J): you pick the kind of work. Nothing rings on its own except, rarely, when you're idle.
+  const MENU = [
+    { k:'parcel', icon:'📦', name:'Delivery', sub:'Collect a parcel, deliver it on time · safe, steady pay' },
+    { k:'sawari', icon:'🚕', name:'Sawari', sub:'Pick up a passenger and drop them · safe, steady pay' },
+    { k:'metro', icon:'🚇', name:'Metro run', sub:'Ride the metro, take a rental car, rush a parcel · pays 60% extra' },
+    { k:'heist', icon:'💰', name:"Pappu Bhai's kaam", sub:'Getaway driver for a robbery · big money, the police come after you' },
+  ];
+  function openMenu(){
+    menuOpen = true; offer = null; card.dataset.abandon = ''; card.dataset.menu = '1';
+    card.innerHTML = `<small>📱 Your phone · pick some work</small><div class="jobs">${MENU.map((m, i) => `<button class="btn job${m.k === 'heist' ? ' shady' : ''}" data-k="${m.k}"><i>${i + 1}</i><span><b>${m.icon} ${m.name}</b><em>${escHtml(m.sub)}</em></span></button>`).join('')}</div><div class="row"><button class="btn" data-k="">Close · J</button></div>`;
+    card.classList.remove('hidden'); Sound.beep(false);
+    card.querySelectorAll('button').forEach(b => b.onclick = () => choose(b.dataset.k));
+  }
+  function closeMenu(){ menuOpen = false; card.dataset.menu = ''; card.classList.add('hidden'); }
+  function choose(k){
+    closeMenu(); if (!k) return;
+    if (k === 'metro') return startMetroRun();
+    const o = makeOffer(k); if (k === 'parcel' || k === 'sawari') Object.assign(o, makeHonest(k));
+    showOffer(o);
+  }
+  function startMetroRun(){
+    let s = null, bd = Infinity; for (const st of METRO_STATIONS){ const d = Math.hypot(player.x - st.ent.x, player.z - st.ent.z); if (d < bd){ bd = d; s = st; } }
+    if (!s) return toast('No metro here', 'info', 1200);
+    metroRun = s; goals = [{ kind:'cp', x:s.rent.x, z:s.rent.z, roam:true }]; gi = 0; showGoal(); updateRoute(); routeT = 0;
+    toast(`Head to ${s.name} metro. Stop by the kiosk and press G`, 'info', 2600);
   }
   function phone(){
-    if (!active() || state !== 'play' || askCool > 0) return; askCool = 1.5;
+    if (!active() || state !== 'play' || askCool > 0) return; askCool = .4;
+    if (menuOpen){ closeMenu(); return; }
     if (offer || card.dataset.abandon === '1'){ answer(false); return; }
-    if (job) showOffer(null, true); else showOffer(makeOffer());
+    if (job) showOffer(null, true); else openMenu();
   }
   function setGoal(x, z, label){ goals = x == null ? [] : [{ kind:'cp', x, z, roam:true }]; gi = 0; showGoal(); updateRoute(); routeT = 0; if (job) job.label = label; }
   function startJob(o){
@@ -126,11 +165,21 @@ const Roam = (() => {
       setGoal(crew.x, crew.z, "Pick up Pappu Bhai's boys");
       say('Pappu Bhai', 'Do ladke chowk pe khade hain. Unko utha, phir seedha dukaan.', 'Two boys are waiting at the chowk. Pick them up, then straight to the shop.', 3800);
     } else {
-      const a = spotNear(player.x, player.z, 1.2 * P, 3 * P), b = spotNear(a.x, a.z, 3 * P, 6 * P), dist = Math.abs(a.x - b.x) + Math.abs(a.z - b.z);
-      job = { kind:o.kind, o, a, b, step:'a', pay:Math.round(70 + dist * .45), t:dist / 8.5 + 30, hits0:0 };
+      const a = o.at || spotNear(player.x, player.z, 1.2 * P, 3 * P), b = spotNear(a.x, a.z, 3 * P, 6 * P), dist = Math.abs(a.x - b.x) + Math.abs(a.z - b.z);
+      job = { kind:o.kind, o, a, b, step:'a', pay:Math.round((160 + dist * .9) * (o.metro ? 1.6 : 1)), t:dist / 8.5 + 30, hits0:0 };
       setGoal(a.x, a.z, o.kind === 'parcel' ? `Collect the parcel at ${o.from}` : `Pick up ${o.caller} near ${o.from}`);
     }
     Sound.chime();
+  }
+  // a job waiting at a metro station: the parcel is already in the rental car parked outside
+  function offerMetro(at, station){
+    if (menuOpen) closeMenu();
+    if (!active() || job || offer) return false;
+    metroRun = null; setGoal(null);
+    const to = pick(PEOPLE), lines = [`${to} left a suitcase on the train. It came off here at ${station}: take it to them in the rental car.`,
+      `Shaadi ka lehenga, just off the train at ${station}! Rush it to ${to} in the rental.`, `Doctor sahab's medicine box came by metro to ${station}. ${to} needs it now.`];
+    showOffer({ kind:'parcel', metro:true, at, caller:'Metro rental desk', from:station + ' metro', to, line:pick(lines), sub:'Rental car outside · pays 60% extra' });
+    offerT = 25; return true;
   }
   function failJob(msg){ if (msg) toast(msg, 'bad', 2400); job = null; setGoal(null); }
   function jobTick(dt){
@@ -142,12 +191,12 @@ const Roam = (() => {
       if (job.step === 'b'){ job.t -= dt; if (job.t <= 0) return failJob(job.kind === 'parcel' ? 'Too late. The parcel was refused.' : 'Too late. Your passenger got out and took a rickshaw.'); }
       if (stillT < .8) return; stillT = 0;
       if (job.step === 'a'){ job.step = 'b'; job.hits0 = hits; setGoal(job.b.x, job.b.z, job.kind === 'parcel' ? `Deliver to ${job.o.to}` : `Drop ${job.o.caller} at ${job.o.to}`); Sound.chime(); toast(job.kind === 'parcel' ? 'Parcel collected' : 'Passenger on board', 'good', 1400); return; }
-      const bumps = hits - job.hits0, pay = Math.max(20, Math.round(job.pay * (1 - Math.min(.6, bumps * .15)) + job.t * 1.5));
+      const bumps = hits - job.hits0, pay = Math.max(60, Math.round(job.pay * (1 - Math.min(.5, bumps * .1)) + job.t * 3));
       save.coins += pay; rs().jobs++; rs().rep++; rs().earned += pay; persist(); Sound.chime();
       toast(`Job done · +${money(pay)}`, 'good', 2200);
       say(job.kind === 'parcel' ? job.o.to : job.o.caller, bumps ? 'Pahunch gaya, par thoda hila diya.' : 'Shukriya bhaiya, ekdum time pe!', bumps ? 'It got here, a bit shaken.' : 'Thank you, right on time!', 2600);
       if (rs().jobs >= 10) ach('roamhonest');
-      failJob(null); nextOffer = 12 + Math.random() * 15; return;
+      failJob(null); breather(45); return;
     }
     if (job.step === 'crew'){
       if (stillT < .8) return; stillT = 0; job.step = 'target'; setGoal(job.target.x, job.target.z, 'Drive the boys to ' + job.h.name); Sound.chime();
@@ -168,7 +217,7 @@ const Roam = (() => {
       toast(`Delivered to the godown · +${money(pay)}`, 'good', 2400);
       say('Pappu Bhai', 'Waah! Tu toh hero hai. Agla kaam jaldi.', 'Wow, you are a hero. Next job soon.', 3000);
       if (rs().heists >= 1) ach('roamchor'); if (rs().heists >= 5) ach('roamdon');
-      failJob(null); nextOffer = 25 + Math.random() * 20;
+      failJob(null); breather(60);
     }
   }
   function loot(share){
@@ -279,7 +328,7 @@ const Roam = (() => {
     spawnT -= dt; if (chasers.filter(c => !c.leave).length < hs && spawnT <= 0){ spawnChaser(); spawnT = 3.5; }
     for (const c of chasers.slice()) chaserTick(c, dt);
     // busted: a police unit right beside you and you're not getting away
-    const walking = Foot.on, near = chasers.some(c => !c.leave && Math.hypot(player.x - c.x, player.z - c.z) < (walking ? 7 : 5.5));
+    const walking = Foot.on, near = (player.fy || 0) < 2 && chasers.some(c => !c.leave && Math.hypot(player.x - c.x, player.z - c.z) < (walking ? 7 : 5.5));
     if (near && (walking || Math.abs(player.v) < 1.8) && hs > 0) bustT += dt * (walking ? 1.5 : 1); else bustT = Math.max(0, bustT - dt * 1.5);
     if (bustT > 0){ $('parkMeter').classList.remove('hidden'); $('pmText').textContent = 'GETTING BUSTED! DRIVE!'; $('parkFill').style.width = clamp(bustT / 2.2, 0, 1) * 100 + '%'; }
     else if (!nearPlace || placeHold <= 0) $('parkMeter').classList.add('hidden');
@@ -350,16 +399,19 @@ const Roam = (() => {
   // ---------------- lifecycle ----------------
   function levelStart(Lv){
     ui(); if (!places.length && INDIA) buildPlaces();
-    on = !!Lv.roam; document.body.classList.toggle('roaming', on); carry = 0; Foot.reset(on); heat = 0; evadeT = 0; lastSeen = null; bustT = 0; spawnT = 2; clearChasers(); job = null; offer = null; nextOffer = 8; placeHold = 0;
-    card.classList.add('hidden'); card.dataset.abandon = ''; bar.classList.toggle('hidden', !on); phoneBtn.classList.toggle('hidden', !on);
+    on = !!Lv.roam; document.body.classList.toggle('roaming', on); carry = 0; Foot.reset(on); heat = 0; evadeT = 0; lastSeen = null; bustT = 0; spawnT = 2; clearChasers(); job = null; offer = null; nextOffer = 240; quietT = 40; menuOpen = false; metroRun = null; placeHold = 0;
+    card.classList.add('hidden'); card.dataset.abandon = ''; card.dataset.menu = ''; bar.classList.toggle('hidden', !on); phoneBtn.classList.toggle('hidden', !on);
     showPlaces(on);
     if (on){ goals = []; gi = 0; }
   }
   function update(dt){
     if (!active()) return;
-    askCool -= dt;
-    if (offer){ offerT -= dt; if (offerT <= 0){ card.classList.add('hidden'); offer = null; nextOffer = 30 + Math.random() * 25; } }
-    else if (!job && card.dataset.abandon !== '1'){ nextOffer -= dt; if (nextOffer <= 0 && heatStars() === 0) showOffer(makeOffer()); }
+    askCool -= dt; if (state === 'play') quietT -= dt;
+    if (menuOpen && state !== 'play') closeMenu();
+    if (offer){ offerT -= dt; if (offerT <= 0){ card.classList.add('hidden'); if (offer.metro){ metroRun = null; setGoal(null); } offer = null; } }
+    // a rare cold call: only after a long idle stretch, and only if nothing else is going on
+    else if (!job && !metroRun && card.dataset.abandon !== '1'){ nextOffer -= dt; if (nextOffer <= 0 && mayInterrupt()){ nextOffer = 240 + Math.random() * 120; interrupted(); showOffer(makeOffer()); } }
+    if (job) nextOffer = Math.max(nextOffer, 180);
     jobTick(dt); chaseTick(dt); placeTick(dt);
     renderBar();
   }
@@ -373,6 +425,9 @@ const Roam = (() => {
       $('mObj').textContent = t;
       const timed = job.kind !== 'heist' && job.step === 'b';
       $('timer').classList.toggle('hidden', !timed); if (timed){ $('timer').textContent = fmt(Math.max(0, job.t)); $('timer').classList.toggle('low', job.t < 15); }
+    } else if (metroRun && !heatStars()){
+      $('mObj').textContent = `Metro run: drive to ${metroRun.name} station, stop by the kiosk and press G · ${Math.round(Math.hypot(metroRun.rent.x - player.x, metroRun.rent.z - player.z))} m`;
+      $('timer').classList.add('hidden');
     } else {
       $('mObj').textContent = carry && heatStars() ? `Lose the police to keep the ${money(carry)}: get to your car, get out of sight, or repaint at the Jugaad Garage (G)` : heatStars() ? 'Lose the police: get out of sight, hide in a parking lot, or repaint at the Jugaad Garage (G)' : rs().due ? 'Pay your challans at the thana (P) · press J for jobs' : 'Drive anywhere · press J for jobs · stop and press F to get out (₹ shops can be robbed)';
       $('timer').classList.add('hidden');
@@ -400,12 +455,13 @@ const Roam = (() => {
     toast('Car wrecked! A roadside mechanic patched it up · −' + money(fee), 'bad', 2600);
     say('Mistri', 'Jugaad laga diya hai. Garage pe dikha dena.', "It's held together with jugaad. Get it checked at the garage.", 3000);
   }
-  function leave(){ on = false; carry = 0; Foot.reset(false); document.body.classList.remove('roaming'); clearChasers(); if (card) card.classList.add('hidden'); if (bar) bar.classList.add('hidden'); if (phoneBtn) phoneBtn.classList.add('hidden'); showPlaces(false); setSiren(0); }
+  function leave(){ on = false; carry = 0; Foot.reset(false); document.body.classList.remove('roaming'); clearChasers(); menuOpen = false; metroRun = null; if (card) card.classList.add('hidden'); if (bar) bar.classList.add('hidden'); if (phoneBtn) phoneBtn.classList.add('hidden'); showPlaces(false); setSiren(0); }
   addEventListener('keydown', e => {
     if (!active() || e.repeat || state !== 'play') return;
     if (e.code === 'KeyJ') phone();
+    if (menuOpen){ const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code); if (n >= 0) choose(MENU[n].k); else if (e.code === 'KeyN' || e.code === 'Escape') closeMenu(); return; }
     if (offer || card.dataset.abandon === '1'){ if (e.code === 'KeyY') answer(true); if (e.code === 'KeyN') answer(false); }
   });
-  return { _bank:() => bank(), notice, alarm, loot:() => carry, wreck, siren:() => active() ? sirenLoud : 0, active, levelStart, update, frame, hud, drawMap, leave, onChallan, onNaka, obs, stars, rs, _debug:() => ({ heat, chasers:chasers.length, job, evadeT, seenNow, places, offer }) , _heat:v => { heat = v; } };
+  return { _bank:() => bank(), offerMetro, chased:() => active() && heatStars() > 0, mayInterrupt, interrupted, get busy(){ return menuOpen || !!offer; }, hasJob:() => !!job, notice, alarm, loot:() => carry, wreck, siren:() => active() ? sirenLoud : 0, active, levelStart, update, frame, hud, drawMap, leave, onChallan, onNaka, obs, stars, rs, _debug:() => ({ heat, chasers:chasers.length, job, evadeT, seenNow, places, offer }) , _heat:v => { heat = v; } };
 })();
 $('bRoam').onclick = () => { Sound.init(); if (ROAM_LEVEL >= 0) startLevel(ROAM_LEVEL); };

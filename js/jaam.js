@@ -118,7 +118,8 @@ const Jaam = (() => {
     return j;
   }
   function edgeFree(a, b){
-    if (!edgeOk(a, b)) return false;
+    // not on the main roads: their median would leave no wrong side to squeeze past on
+    if (!edgeOk(a, b) || onMainSeg(a, b)) return false;
     if (jams.some(j => (same(j.a, a) && same(j.b, b)) || (same(j.a, b) && same(j.b, a)))) return false;
     const mx = (a[0] + b[0]) / 2 * P, mz = (a[1] + b[1]) / 2 * P;
     if (Math.hypot(mx - player.x, mz - player.z) < 75) return false;
@@ -198,8 +199,8 @@ const Jaam = (() => {
     if (!jams.length && !plan.length && !(L.jaam && L.jaam.every)) return;
     // planned jaams (level start and ambient ones)
     for (const p of plan) p.t -= dt;
-    for (const p of plan.filter(q => q.t <= 0)){ plan.splice(plan.indexOf(p), 1); const j = p.ahead ? spawnAhead(L, p.life, false) : spawnRandom(L, p.life, false); if (j && p.announce) announce(j, onRoute(j)); }
-    if (L.jaam && L.jaam.every){ spawnT -= dt; if (spawnT <= 0){ spawnT = L.jaam.every * (.75 + Math.random() * .5); if (jams.length < (L.jaam.max || 4)){ const j = spawnAhead(L, 60 + Math.random() * 35, false); if (j && Math.random() < .65) announce(j, onRoute(j)); } } }
+    for (const p of plan.filter(q => q.t <= 0)){ if (p.ahead && !Roam.mayInterrupt()){ p.t = 6; continue; } if (p.ahead) Roam.interrupted(); plan.splice(plan.indexOf(p), 1); const j = p.ahead ? spawnAhead(L, p.life, false) : spawnRandom(L, p.life, false); if (j && p.announce) announce(j, onRoute(j)); }
+    if (L.jaam && L.jaam.every){ spawnT -= dt; if (spawnT <= 0){ spawnT = L.jaam.every * (.75 + Math.random() * .5); if (!Roam.mayInterrupt()) spawnT = 8; else if (jams.length < (L.jaam.max || 4)){ const j = spawnAhead(L, 60 + Math.random() * 35, false); if (j) Roam.interrupted(); if (j && Math.random() < .65) announce(j, onRoute(j)); } } }
     const pl = playerLane(), sp = Math.abs(player.v);
     let stuck = null;
     for (const j of jams.slice()){

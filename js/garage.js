@@ -6,8 +6,8 @@
 let shopIdx = 0;
 const SHOW = { x:(lots[0].block.x0 + lots[0].block.x1) / 2, z:(lots[0].block.z0 + lots[0].block.z1) / 2 };
 const STAT_DEFS = [
-  ['TOP SPEED', c => c.top / 31, c => Math.round(c.top * 3.6) + ' km/h'],
-  ['ACCELERATION', c => c.acc / 9.8, c => (100 / 3.6 / c.acc).toFixed(1) + ' s'],
+  ['TOP SPEED', c => realTop(c) / 88, c => Math.round(realTop(c) * 3.6) + ' km/h'],
+  ['ACCELERATION', c => 3 / zeroTo100(c), c => zeroTo100(c) < 59 ? zeroTo100(c).toFixed(1) + ' s' : 'Slow'],
   ['BRAKES', c => c.brake / 19, c => c.brake >= 18 ? 'Strong' : c.brake >= 16 ? 'Good' : 'Basic'],
   ['HANDLING', c => c.grip * c.steer / 1.25, c => Math.round(c.grip * c.steer * 100) + '%'],
   ['TOUGHNESS', c => (1 / c.armor) / 2, c => c.armor <= .6 ? 'Tank' : c.armor <= .9 ? 'Solid' : 'Fragile'],

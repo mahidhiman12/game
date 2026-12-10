@@ -53,6 +53,8 @@ function carGeos(type){
   return geoCache[type] = { t, body:ext(bodyShape(t), 1.64, .09, .1), glass:ext(glassShape(t), 1.46, .06, .24), wheel, axle };
 }
 function makeCar(o){
+  // a real 3D model in its place, once one has loaded (models.js)
+  if (typeof CarModels !== 'undefined'){ const real = CarModels.standIn(o); if (real) return real; }
   const C = carGeos(o.body), t = C.t, L = t.len / 2, ax = L - .85;
   const outer = new THREE.Group(), g = new THREE.Group(); g.rotation.y = -Math.PI / 2; outer.add(g);
   let paintM = o.rusty ? rustMat() : o.kind === 'player' ? playerPaint(o.color, o.metal) : trafficPaint(o.color);

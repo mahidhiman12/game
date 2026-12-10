@@ -26,13 +26,13 @@ function updatePlayer(dt){
   else {
     let v = p.v;
     if (gas && dir){ const vd = v * dir, maxv = dir > 0 ? C.top : MAXREV; v += dir * C.acc * (dir > 0 ? 1 : .8) * Math.min(1, .7 + .3 * grip) * (1 - Math.max(0, vd) / maxv) * dt; }
-    const resist = (brk ? C.brake * Math.min(1, .48 + .52 * grip) : 0) + .55 + .0045 * v * v;
+    const resist = (brk ? C.brake * Math.min(1, .48 + .52 * grip) : 0) + .55 + (C.drag ?? DRAG) * v * v;
     v = v > 0 ? Math.max(0, v - resist * dt) : Math.min(0, v + resist * dt);
     p.v = v;
   }
   const sp = Math.abs(p.v);
   if (C.ev){ p.sub = 0; p.rpm = 800 + sp * 160; }
-  else if (dir > 0){ const b = [0, 5, 10, 15, 20, 26]; let g = 1; while (g < 5 && sp > b[g]) g++; p.sub = g; p.rpm = (g === 1 ? 900 : 1500) + clamp((sp - b[g - 1]) / (b[g] - b[g - 1]), 0, 1) * 4200 * (gas ? 1 : .8); }
+  else if (dir > 0){ const gk = Math.max(1, realTop(C) / 22), b = [0, 5, 10, 15, 20, 26].map(x => x * gk); let g = 1; while (g < 5 && sp > b[g]) g++; p.sub = g; p.rpm = (g === 1 ? 900 : 1500) + clamp((sp - b[g - 1]) / (b[g] - b[g - 1]), 0, 1) * 4200 * (gas ? 1 : .8); }
   else if (dir < 0){ p.sub = 0; p.rpm = 900 + sp / MAXREV * 3800; }
   else { p.sub = 0; p.rpm = approach(p.rpm || 800, gas ? 5600 : 800, (gas ? 9000 : 6000) * dt); }
   if (hintCool > 0) hintCool -= dt;
@@ -49,13 +49,44 @@ function updatePlayer(dt){
   if (fuel !== null && state === 'play') fuel = Math.max(0, fuel - (Math.abs(p.v * dt) * (.05 + .1 * (p.v / C.top) ** 2) + gas * dt * .35) * C.fuel);
   return gas;
 }
+// on or off the flyover: you get onto it only at the foot of a ramp, and off it only past the other end
+function flyTick(dt){
+  const p = player; if (!FLY || Foot.on){ p.fy = p.fy || 0; return; }
+  const inZ = Math.abs(p.z - FLY.z) < FLY.half, inX = p.x > FLY.xa && p.x < FLY.xb;
+  if (!p.fly && inZ && inX && flyH(p.x) < .6) p.fly = true;
+  if (p.fly && !inX) p.fly = false;
+  p.fy = p.fly ? flyH(p.x) : 0;
+  // the ramps pull at you a little: slower going up, faster coming down
+  if (p.fly && state === 'play') p.v -= 9.8 * .45 * flySlope(p.x) * Math.sin(p.h) * dt;
+}
 function collide(){
   const p = player, fx = Math.sin(p.h), fz = Math.cos(p.h);
   let pow = 0, hitWhat = null;
   const wallHit = (nx, nz) => { const dn = fx * nx + fz * nz, into = -dn * p.v; if (into > 0) p.v *= (1 - .85 * Math.abs(dn)); return Math.max(0, into); };
   const pc = p.cr || CR, po = p.offs || OFFS;
+  const fly = !!p.fly;
   for (let k = 0; k < po.length; k++){
     let [cx, cz] = circ(p, k);
+    // up on the flyover only the crash barriers along its edges matter
+    if (fly){
+      const lim = FLY.half - .35 - pc, dz = cz - FLY.z;
+      if (dz > lim){ p.z -= dz - lim; pow = Math.max(pow, wallHit(0, -1)); }
+      else if (dz < -lim){ p.z += -lim - dz; pow = Math.max(pow, wallHit(0, 1)); }
+      continue;
+    }
+    // down below: the flyover's piers, and the solid ends of its ramps
+    if (FLY && Math.abs(cz - FLY.z) < FLY.half + pc){
+      for (const x of FLY.piers){
+        const qx = clamp(cx, x - .7, x + .7), qz = clamp(cz, FLY.z - 1.5, FLY.z + 1.5), dx = cx - qx, dz = cz - qz, d = Math.hypot(dx, dz);
+        if (d >= pc) continue;
+        const nx = d > 1e-6 ? dx / d : Math.sign(cx - x) || 1, nz = d > 1e-6 ? dz / d : 0, push = pc - d;
+        p.x += nx * push; p.z += nz * push; cx += nx * push; cz += nz * push; pow = Math.max(pow, wallHit(nx, nz));
+      }
+      if (Math.abs(cz - FLY.z) < FLY.half && flyH(cx) > 1){
+        if (cx < (FLY.xa + FLY.xb) / 2){ const t = FLY.xa + FLY.RL + pc - cx; p.x += t; cx += t; pow = Math.max(pow, wallHit(1, 0)); }
+        else { const t = cx - (FLY.xb - FLY.RL - pc); p.x -= t; cx -= t; pow = Math.max(pow, wallHit(-1, 0)); }
+      }
+    }
     const bi = Math.floor(cx / P), bj = Math.floor(cz / P), seenB = [];
     for (let i = bi - 1; i <= bi + 1; i++) for (let j = bj - 1; j <= bj + 1; j++){
       const bk = blockAt(i, j); if (!bk || !bk.solid || seenB.includes(bk)) continue; seenB.push(bk);
@@ -68,8 +99,37 @@ function collide(){
       if (d2 < 1e-8){ const pen = [[cx - b.x0, -1, 0],[b.x1 - cx, 1, 0],[cz - b.z0, 0, -1],[b.z1 - cz, 0, 1]].sort((u, w) => u[0] - w[0])[0]; nx = pen[1]; nz = pen[2]; push = pen[0] + pc; }
       else { const d = Math.sqrt(d2); nx = dx / d; nz = dz / d; push = pc - d; }
       p.x += nx * push; p.z += nz * push; cx += nx * push; cz += nz * push;
-      pow = Math.max(pow, wallHit(nx, nz));
+      // clipping the corner of a building (a gali mouth, a turn): glance off it and swing the nose past it
+      // instead of stopping dead, so turning into a narrow lane doesn't pin the car against the corner
+      const corner = d2 >= 1e-8 && (qx === b.x0 || qx === b.x1) && (qz === b.z0 || qz === b.z1);
+      if (corner && Math.abs(p.v) > .3){
+        const sg = Math.sign(p.v), dn = (fx * nx + fz * nz) * sg;
+        if (dn < 0){
+          let tx = -nz, tz = nx; if ((tx * fx + tz * fz) * sg < 0){ tx = -tx; tz = -tz; }
+          let da = Math.atan2(tx * sg, tz * sg) - p.h; da = Math.atan2(Math.sin(da), Math.cos(da));
+          p.h += clamp(da, -.06, .06); p.v *= 1 - .18 * -dn;
+          pow = Math.max(pow, -dn * Math.abs(p.v) * .5);
+        }
+      } else pow = Math.max(pow, wallHit(nx, nz));
       }
+    }
+    // raised medians and metro columns on the main roads: a kerb you scrape along, not a wall you stop dead on
+    for (const b of MEDIANS){
+      if (cx < b.x0 - pc || cx > b.x1 + pc || cz < b.z0 - pc || cz > b.z1 + pc) continue;
+      const qx = clamp(cx, b.x0, b.x1), qz = clamp(cz, b.z0, b.z1), dx = cx - qx, dz = cz - qz, d2 = dx * dx + dz * dz;
+      if (d2 >= pc * pc) continue;
+      let nx, nz, push;
+      if (d2 < 1e-8){ const pen = [[cx - b.x0, -1, 0],[b.x1 - cx, 1, 0],[cz - b.z0, 0, -1],[b.z1 - cz, 0, 1]].sort((u, w) => u[0] - w[0])[0]; nx = pen[1]; nz = pen[2]; push = pen[0] + pc; }
+      else { const d = Math.sqrt(d2); nx = dx / d; nz = dz / d; push = pc - d; }
+      p.x += nx * push; p.z += nz * push; cx += nx * push; cz += nz * push;
+      pow = Math.max(pow, wallHit(nx, nz) * .6);
+    }
+    // gol chakkar islands
+    for (const [i, j] of ROUNDABOUTS){
+      const dx = cx - i * P, dz = cz - j * P, d = Math.hypot(dx, dz), rr = RB_ISLAND + .15 + pc;
+      if (d >= rr || d < 1e-5) continue;
+      const nx = dx / d, nz = dz / d, push = rr - d; p.x += nx * push; p.z += nz * push; cx += nx * push; cz += nz * push;
+      pow = Math.max(pow, wallHit(nx, nz) * .6);
     }
     const lo = -HALF + pc, hi = SIZE + HALF - pc;
     if (cx < lo){ p.x += lo - cx; pow = Math.max(pow, wallHit(1, 0)); }
@@ -78,7 +138,8 @@ function collide(){
     if (cz > hi){ p.z -= cz - hi; pow = Math.max(pow, wallHit(0, -1)); }
   }
   // Bhoot Mode (a cheat): drive through everything except walls
-  for (const list of Cheats.on.bhoot ? [] : [traffic, parked, cows, policeObs, fixedObs, MP.obstacles, jamObs, Roam.obs]) for (const o of list){
+  for (const list of Cheats.on.bhoot ? [] : [traffic, parked, cows, policeObs, fixedObs, Bazaar.obs, MP.obstacles, jamObs, Roam.obs]) for (const o of list){
+    if (Math.abs((o.fy || 0) - (p.fy || 0)) > 2 || (fly && list !== traffic)) continue;   // a different level
     const oo = o.offs || OFFS, ocr = o.cr || CR, reach = 4 + (o.half || 2.1);
     if ((o.x - p.x) ** 2 + (o.z - p.z) ** 2 > reach * reach) continue;
     for (let a = 0; a < po.length; a++) for (let b = 0; b < oo.length; b++){
@@ -124,7 +185,7 @@ function startLevel(idx){
   drive = veh === 'bus' ? BUS_STATS : veh === 'auto' ? carById('auto') : car();
   if (player.mesh.userData.carId !== tag){ buildPlayerCar(save.car, save.paint, veh); player.mesh.userData.carId = tag; }
   const st = randomLane(r);
-  const s0 = 8 + (MP.active ? MP.slot : 0) * 7; player.x = st.lg.sx + st.lg.dx * s0; player.z = st.lg.sz + st.lg.dz * s0; player.h = Math.atan2(st.lg.dx, st.lg.dz);
+  const s0 = 8 + (MP.active ? MP.slot : 0) * 7; player.fly = false; player.fy = 0; player.x = st.lg.sx + st.lg.dx * s0; player.z = st.lg.sz + st.lg.dz * s0; player.h = Math.atan2(st.lg.dx, st.lg.dz);
   player.v = 0; player.bob = 0; player.gear = 'P'; player.rpm = 800; input.steer = 0; touch.wheelAngle = 0; player.mesh.visible = true;
   goals = []; let px = player.x, pz = player.z;
   clearParked();
@@ -186,8 +247,8 @@ function startLevel(idx){
   followTarget = null;
   if (L.follow){ followTarget = addTarget(st, 30); goals = [{ kind:'follow', x:followTarget.x, z:followTarget.z }]; }
   setEnvironment(L.tod || 'day', L.wx || 'clear');
-  reds = 0; fines = 0; wasInside = true; hintCool = 0;
-  Desi.levelStart(L, r); Roam.levelStart(L); Cheats.levelStart();
+  reds = 0; fines = 0; wasInside = true; lineMem = null; hintCool = 0;
+  Metro.reset(); Desi.levelStart(L, r); Roam.levelStart(L); Cheats.levelStart();
   clearPolice(); policeCool = 6 + Math.random() * 6; policeCount = 0; policeTry = ''; lastCheckHits = 0; $('police').classList.add('hidden');
   testScore = 100; overT = 0; legLeft = L.legTime || 0; lostT = 0; $('challan').classList.add('hidden'); $('challan').classList.remove('show');
   gi = 0; timeLeft = L.time; hits = 0; damage = 0; fuel = L.fuel ?? null; parkHold = 0; hitCool = 0; routeT = 0;
@@ -293,6 +354,6 @@ function openMenu(){
   $('menu').classList.remove('hidden');
   if (!traffic.length) spawnTraffic(crowd(26), -999, -999);
   if (INDIA && !cows.length) spawnCows(crowd(10), Math.random);
-  Desi.menu(); Roam.leave(); $('bRoam').classList.toggle('hidden', ROAM_LEVEL < 0);
+  Metro.reset(); Desi.menu(); Roam.leave(); $('bRoam').classList.toggle('hidden', ROAM_LEVEL < 0);
 }
 

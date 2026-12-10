@@ -3,6 +3,8 @@
 // draw calls), handcarts and footpath clutter (merged into one mesh), and people walking on the footpaths.
 const Life = (() => {
   const R = rng(611);
+  // the kiosk, stairs and parking spot of a metro station
+  const nearStation = (x, z) => METRO_STATIONS.some(s => x > s.x + 3 && x < s.x + 11 && z > s.z - 14 && z < s.z + 17);
   const add = (list, geo, x, y, z, c, ry) => { if (ry) geo.rotateY(ry); geo.translate(x, y, z); list.push(c ? tint(geo, col(c)) : geo); return geo; };
   const box = (sx, sy, sz) => new THREE.BoxGeometry(sx, sy, sz);
   // block sides: a point `t` metres along a side, `inset` metres from the road edge into the block (negative: onto the road)
@@ -45,6 +47,8 @@ const Life = (() => {
         const n = 2 + (R() * 5 | 0); let t = 8 + R() * (S - 16 - n * .8);
         for (let k = 0; k < n && t < S - 8; k++, t += .72 + R() * .2){
           const [x, z, h] = sidePt(b, side, t, -1.0); if (nearMouth(x, z, 1.2)) continue;
+          if (FLY && Math.abs(z - FLY.z) < FLY.half + .5 && x > FLY.xa - 1 && x < FLY.xb + 1) continue;   // not under the flyover ramps
+          if (nearStation(x, z)) continue;
           spots.push({ x, z, h:h + (R() - .5) * .5, kind:R() < .62 ? 'scooter' : 'moto', color:[0xd8d8d8, 0x1a1a1a, 0xb3202a, 0x2a4f9a, 0x7a7d80, 0x4a6b3a, 0xe0d2b0, 0x8a1c2a][R() * 8 | 0] });
         }
       }
@@ -88,7 +92,7 @@ const Life = (() => {
         // a few things in front of the shops
         for (let k = 0; k < 3; k++){
           if (R() < .35) continue;
-          const t = 4 + R() * (S - 8), [x, z, h] = sidePt(b, side, t, 1.3), r = R(); if (nearMouth(x, z, 1.2)) continue;
+          const t = 4 + R() * (S - 8), [x, z, h] = sidePt(b, side, t, 1.3), r = R(); if (nearMouth(x, z, 1.2) || nearStation(x, z)) continue;
           if (r < .25){ for (let q = 0; q < 2 + (R() * 3 | 0); q++) add(L, box(.55, .32, .4), x + (R() - .5) * .3, .3 + .16 + q * .33, z + (R() - .5) * .3, [0x2e7d32, 0xc62828, 0x1565c0, 0x8d6e63][R() * 4 | 0], R()); }
           else if (r < .45){ for (let q = 0; q < 3; q++) add(L, new THREE.SphereGeometry(.3, 8, 6).scale(1, .75, .8), x + (q - 1) * .45, .3 + .22, z, [0xd7c8a0, 0xc2b280, 0xe0d5b8][R() * 3 | 0]); }
           else if (r < .58){ add(L, new THREE.CylinderGeometry(.17, .17, .62, 12), x, .3 + .31, z, 0xc0392b); add(L, new THREE.CylinderGeometry(.06, .06, .08, 8), x, .3 + .66, z, 0x555555); }
@@ -103,7 +107,7 @@ const Life = (() => {
         // a handcart with fruit and vegetables
         if (R() < .16){
           const t = 8 + R() * (S - 16), [x, z, h] = sidePt(b, side, t, .8), c0 = [x, z], along = (side < 2);
-          if (!nearMouth(x, z, 2.2)){
+          if (!nearMouth(x, z, 2.2) && !nearStation(x, z)){
             const sx = along ? 1.7 : .9, sz = along ? .9 : 1.7;
             add(L, box(sx, .08, sz), c0[0], .3 + .82, c0[1], 0x7a5230); add(L, box(sx + .06, .14, .06), c0[0], .3 + .92, c0[1] + (along ? sz / 2 : 0), 0x6a4528); add(L, box(along ? .06 : sx + .06, .14, along ? sz + .06 : .06), c0[0] + (along ? 0 : sx / 2), .3 + .92, c0[1], 0x6a4528);
             for (const s of [-1, 1]){ const w = new THREE.CylinderGeometry(.32, .32, .05, 14); w.rotateZ(Math.PI / 2); if (!along) w.rotateY(Math.PI / 2); add(L, w, c0[0] + (along ? 0 : s * sx * .35), .3 + .32, c0[1] + (along ? s * sz * .42 : 0), 0x333333); }

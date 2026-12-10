@@ -463,7 +463,7 @@ function copCall(){
 // =====================================================================
 let ambs = [], ambPlan = [], ambT = 0;
 function makeAmbulance(){
-  const m = makeCar({ body:'suv', color:0xf4f4f4, kind:'traffic' }), t = BODY.suv, red = vm(0xd21f1f, .5);
+  const m = makeCar({ body:'suv', color:0xf4f4f4, kind:'traffic', drawn:true }), t = BODY.suv, red = vm(0xd21f1f, .5);
   const add = (mat, sx, sy, sz, x, y, z) => { const b = new THREE.Mesh(G.box, mat); b.scale.set(sx, sy, sz); b.position.set(x, y, z); m.add(b); return b; };
   add(red, 1.9, .16, 4.3, 0, .92, 0);
   for (const sx of [-.94, .94]){ add(red, .03, .5, .14, sx, 1.42, -1.0); add(red, .03, .14, .5, sx, 1.42, -1.0); }
@@ -489,7 +489,7 @@ function spawnAmb(){
 }
 function removeAmb(a){ scene.remove(a.mesh); const i = traffic.indexOf(a); if (i >= 0) traffic.splice(i, 1); ambs.splice(ambs.indexOf(a), 1); }
 function ambTick(dt){
-  if (ambPlan.length && state === 'play'){ ambT -= dt; if (ambT <= 0){ if (spawnAmb()){ ambPlan.shift(); ambT = ambPlan[0] || 0; } else ambT = 2; } }
+  if (ambPlan.length && state === 'play'){ ambT -= dt; if (ambT <= 0){ if (!Roam.mayInterrupt()) ambT = 5; else if (spawnAmb()){ Roam.interrupted(); ambPlan.shift(); ambT = ambPlan[0] || 0; } else ambT = 2; } }
   const p = player, fx0 = Math.sin(p.h), fz0 = Math.cos(p.h); let loud = 0;
   for (const a of ambs.slice()){
     a.age += dt; const on = Math.floor(worldT * 5) % 2 === 0; a.mesh.userData.flash[0].visible = on; a.mesh.userData.flash[1].visible = !on;
