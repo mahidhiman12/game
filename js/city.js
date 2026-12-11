@@ -440,6 +440,35 @@ function flyover(){
   for (let x = d0 + 2; x < d1 - 2; x += 6) boxAt(paint, 2.6, .02, .18, x, H + .05, FZ);
   // T-shaped piers
   for (const x of FLY.piers){ boxAt(piers, 1.4, H - 1.6, 3, x, (H - 1.6) / 2, FZ); boxAt(piers, 1.8, .7, FH * 2 - 1, x, H - 1.35, FZ); }
+  // down below, the road under the deck is fenced off between the junctions, the way Delhi does it: a kerbed
+  // garden strip with a railing round it. Only the cross streets pass underneath, and nobody can drive into the dead
+  // end at the back of a ramp.
+  const kK = [], kY = [], soil = [], shrub = [], rail = [], gz = HALF - .1, cr = rng(4242);
+  const ground = []; let gs = FLY.xa + FLY.RL;
+  for (let i = FLY.i0 + 1; i < FLY.i1; i++){ ground.push([gs, i * P - HALF - .3]); gs = i * P + HALF + .3; }
+  ground.push([gs, FLY.xb - FLY.RL]);
+  for (const [a, b] of ground){
+    const len = b - a; if (len < 1) continue;
+    const n = Math.max(1, Math.round(len)), L = len / n;
+    for (let k = 0; k < n; k++) for (const sd of [-1, 1]) boxAt(k % 2 ? kY : kK, L, .32, .35, a + (k + .5) * L, .16, FZ + sd * (gz - .175));
+    const m = Math.max(1, Math.round(gz * 2 - .7)), LZ = (gz * 2 - .7) / m;
+    for (let k = 0; k < m; k++) for (const x of [a + .175, b - .175]) boxAt(k % 2 ? kY : kK, .35, .32, LZ, x, .16, FZ - gz + .35 + (k + .5) * LZ);
+    boxAt(soil, len - .7, .3, gz * 2 - .7, (a + b) / 2, .15, FZ);
+    // green railing: posts every 2 m and two rails, set just inside the kerb
+    const rx0 = a + .3, rx1 = b - .3, rz = gz - .3;
+    for (const sd of [-1, 1]){ for (const y of [.62, 1.05]) boxAt(rail, rx1 - rx0, .05, .05, (rx0 + rx1) / 2, y, FZ + sd * rz);
+      for (let x = rx0; x <= rx1 + .01; x += Math.max(.5, (rx1 - rx0) / Math.max(1, Math.round((rx1 - rx0) / 2)))) boxAt(rail, .06, .8, .06, x, .7, FZ + sd * rz); }
+    for (const x of [rx0, rx1]){ for (const y of [.62, 1.05]) boxAt(rail, .05, .05, rz * 2, x, y, FZ);
+      for (let z = -rz; z <= rz + .01; z += rz / Math.max(1, Math.round(rz))) boxAt(rail, .06, .8, .06, x, .7, FZ + z); }
+    // shrubs, thinner in the deck's shade
+    for (let x = a + 1.2; x < b - 1; x += 1.4 + cr() * 1.2) for (const sd of [-1, 1]){
+      if (cr() < .3) continue;
+      const r = .35 + cr() * .3, g = new THREE.IcosahedronGeometry(r, 0); g.scale(1, .8, 1); g.translate(x, .3 + r * .6, FZ + sd * (gz - 1.1 - cr() * 1.5)); shrub.push(g);
+    }
+    MEDIANS.push({ x0:a, x1:b, z0:FZ - gz, z1:FZ + gz });
+  }
+  addMerged(kK, IND.curbK, false, true); addMerged(kY, IND.curbY, false, true);
+  addMerged(soil, std(0x6b5a44, .95), false, true); addMerged(shrub, std(0x3f6b2e, .85), true, true); addMerged(rail, std(0x2f5d3a, .55, .4), true, false);
   // deck lights: a lamp post on the barrier every 30 m or so
   for (let x = xa + 20; x < xb - 10; x += 30){ const sd = (Math.round(x / 30) % 2) ? 1 : -1, y = flyH(x); boxAt(piers, .14, 6, .14, x, y + 3, FZ + sd * (FH - .17)); boxAt(piers, .14, .14, 1.6, x, y + 6, FZ + sd * (FH - .9)); }
   addMerged(conc, std(0xb8b2a6, .88), true, true); addMerged(piers, std(0xaaa59a, .88), true, true);
