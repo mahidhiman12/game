@@ -612,7 +612,7 @@ function layoutMohalla(b){
 }
 for (const b of blocks) if (b.mohalla) layoutMohalla(b);
 function flat(w, d, mat, x, y, z){ const m = new THREE.Mesh(G.mark, mat); m.scale.set(w, 1, d); m.position.set(x, y, z); m.receiveShadow = HIGH; scene.add(m); return m; }
-flat(1800, 1800, M.grass, SIZE / 2, -0.06, SIZE / 2);
+flat(1800, 1800, M.grass, SIZE / 2, -0.06, SIZE / 2).userData.cwT = 8;   // the ground under the road can be coarser (Curvy)
 flat(SIZE + W, SIZE + W, M.road, SIZE / 2, 0, SIZE / 2);
 
 const treeSpots = [], whiteMarks = [], yellowMarks = [], lots = [];
@@ -641,7 +641,7 @@ function mark(list, x, z, alongX, width, length, y){ list.push(new THREE.Matrix4
       for (const q of b.galis) boxAt(L.gali, q.x1 - q.x0, .03, q.z1 - q.z0, (q.x0 + q.x1) / 2, .015, (q.z0 + q.z1) / 2);
       // the funnel at each opening sits a hair lower so it doesn't flicker where it overlaps the gali
       for (const q of b.flares) boxAt(L.gali, q.x1 - q.x0, .03, q.z1 - q.z0, (q.x0 + q.x1) / 2, .011, (q.z0 + q.z1) / 2);
-    } else boxAt(b.type === 'park' ? L.park : L.walk, SX, .3, SZ, cx, .15, cz);
+    } else boxAt(b.type === 'park' ? L.park : L.walk, SX - .06, .3, SZ - .06, cx, .15, cz);   // a hair inside the curb, so their outer faces don't fight
     if (INDIA) indiaCurb(b, IL); else {
     boxAt(L.curb, S, .34, .38, cx, .17, b.z0 + .19); boxAt(L.curb, S, .34, .38, cx, .17, b.z1 - .19);
     boxAt(L.curb, .38, .34, S - .76, b.x0 + .19, .17, cz); boxAt(L.curb, .38, .34, S - .76, b.x1 - .19, .17, cz);

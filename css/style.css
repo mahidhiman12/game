@@ -57,7 +57,7 @@ button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 .pedal{width:74px;height:112px;border-radius:14px;border:1px solid var(--line);background:var(--glass-2);display:grid;place-items:end center;padding-bottom:12px;
   font:700 12px var(--display);letter-spacing:.12em;touch-action:none;transition:transform .06s;
   background-image:repeating-linear-gradient(0deg,transparent 0 10px,rgba(255,255,255,.06) 10px 13px)}
-#gasP{height:134px;color:var(--go)} #brakeP{color:var(--stop)}
+#gasP{height:134px;color:var(--go)} #brakeP{color:var(--stop)} #hbP{height:64px;font-size:10px;line-height:1.15;text-align:center;color:var(--stop)}
 .pedal.on{transform:scale(.93) translateY(3px);border-color:currentColor}
 #hornB{width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:var(--glass-2);font:700 11px var(--display);letter-spacing:.08em}
 .radio{position:absolute;right:calc(12px + env(safe-area-inset-right,0px));top:calc(196px + env(safe-area-inset-top,0px));width:min(270px,72vw);padding:12px;pointer-events:auto;display:flex;flex-direction:column;gap:8px}

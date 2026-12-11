@@ -24,12 +24,34 @@ const Sound = {
       lfo.connect(rdepth); rdepth.connect(ram.gain); rn.connect(rf); rf.connect(ram); ram.connect(pg);
       lfo.start(); body.start(); rn.start();
       this.pulse = { lfo, body, bf, pg, ram, rdepth };
+      // tyre squeal for skids and drifts: two slightly out-of-tune tones, wobbled fast, through a band filter,
+      // over the hiss of the skid loop. Louder and higher the harder the tyres slide.
+      { const sq = ctx.createGain(), bp = ctx.createBiquadFilter(), wob = ctx.createOscillator(), wd = ctx.createGain(), t1 = ctx.createOscillator(), t2 = ctx.createOscillator();
+        bp.type = 'bandpass'; bp.frequency.value = 1200; bp.Q.value = 3; sq.gain.value = 0;
+        t1.type = 'triangle'; t2.type = 'triangle'; t1.frequency.value = 1000; t2.frequency.value = 1330;
+        wob.type = 'sine'; wob.frequency.value = 23; wd.gain.value = 38; wob.connect(wd); wd.connect(t1.frequency); wd.connect(t2.frequency);
+        t1.connect(bp); t2.connect(bp); bp.connect(sq); sq.connect(ctx.destination);
+        const rb = ctx.createBufferSource(), rlp = ctx.createBiquadFilter(), rg = ctx.createGain();   // low scrub rumble
+        rb.buffer = buf; rb.loop = true; rlp.type = 'lowpass'; rlp.frequency.value = 420; rg.gain.value = 0; rb.connect(rlp); rlp.connect(rg); rg.connect(ctx.destination);
+        t1.start(); t2.start(); wob.start(); rb.start();
+        this.squeal = { sq, bp, t1, t2, wob, rg }; }
       this.setRain(this.rainLevel);
     } catch(e){ this.ctx = null; }
   },
   noise(sec){ const ctx = this.ctx, len = ctx.sampleRate * sec | 0, b = ctx.createBuffer(1, len, ctx.sampleRate), d = b.getChannelData(0); for (let k = 0; k < len; k++) d[k] = Math.random() * 2 - 1; return b; },
   setRain(a){ this.rainLevel = a; if (this.loops) this.loops.rain.gain.setTargetAtTime(this.on ? .05 * a : 0, this.ctx.currentTime, .4); },
-  skid(a){ if (this.loops) this.loops.skid.gain.setTargetAtTime(this.on ? .07 * a : 0, this.ctx.currentTime, .05); },
+  skid(a){
+    if (!this.loops) return;
+    const t = this.ctx.currentTime, on = this.on && a > .04, k = on ? a : 0, Q = this.squeal;
+    this.loops.skid.gain.setTargetAtTime(on ? .07 * a : 0, t, .05);
+    if (!Q) return;
+    // a light slide chirps, a full drift screams; the pitch climbs and wanders a little so it never sounds like a beep
+    const f = 880 + 420 * k + Math.sin(t * 3.1) * 35;
+    Q.sq.gain.setTargetAtTime(.032 * Math.pow(k, 1.3), t, .06);
+    Q.t1.frequency.setTargetAtTime(f, t, .08); Q.t2.frequency.setTargetAtTime(f * 1.33, t, .08);
+    Q.bp.frequency.setTargetAtTime(f * 1.15, t, .1); Q.wob.frequency.setTargetAtTime(18 + 10 * k, t, .1);
+    Q.rg.gain.setTargetAtTime(.05 * k, t, .08);
+  },
   engine(rpm, gas, active, kind){
     if (!this.ctx) return; const t = this.ctx.currentTime, e = this.eng, on = this.on && active, ev = kind === 'ev';
     const smooth = kind === 'car' || kind === 'rusty' || ev, type = ev ? 'sine' : 'sawtooth';

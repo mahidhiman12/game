@@ -19,14 +19,15 @@ const shiftBy = d => shiftTo(GEARS[clamp(GEARS.indexOf(player.gear) + d, 0, 3)])
 function updatePlayer(dt){
   const p = player, C = Cheats.on.nitro ? Cheats.nitro(drive) : drive, w = WX[curWx];
   let gas = state === 'play' ? input.gas : 0;
-  const brk = state === 'result' ? 0 : input.brake;
+  // the handbrake brakes the rear wheels only: about half as hard as the pedal
+  const brk = state === 'result' ? 0 : input.brake ? 1 : input.hb ? .45 : 0;
   if (fuel !== null && fuel <= 0) gas = 0;
   const grip = C.grip * w.grip, dir = p.gear === 'D' ? 1 : p.gear === 'R' ? -1 : 0;
   if (p.gear === 'P') p.v = approach(p.v, 0, 25 * dt);
   else {
     let v = p.v;
     if (gas && dir){ const vd = v * dir, maxv = dir > 0 ? C.top : MAXREV; v += dir * C.acc * (dir > 0 ? 1 : .8) * Math.min(1, .7 + .3 * grip) * (1 - Math.max(0, vd) / maxv) * dt; }
-    const resist = (brk ? C.brake * Math.min(1, .48 + .52 * grip) : 0) + .55 + (C.drag ?? DRAG) * v * v;
+    const resist = (brk ? brk * C.brake * Math.min(1, .48 + .52 * grip) : 0) + .55 + (C.drag ?? DRAG) * v * v;
     v = v > 0 ? Math.max(0, v - resist * dt) : Math.min(0, v + resist * dt);
     p.v = v;
   }
@@ -37,14 +38,43 @@ function updatePlayer(dt){
   else { p.sub = 0; p.rpm = approach(p.rpm || 800, gas ? 5600 : 800, (gas ? 9000 : 6000) * dt); }
   if (hintCool > 0) hintCool -= dt;
   if (gas && !dir && state === 'play' && hintCool <= 0){ toast(p.gear === 'P' ? 'In P. Shift to D to drive (E key or D button)' : 'In N. Shift to D or R', 'info', 1800); hintCool = 3; }
-  const maxSteer = .62 * C.steer / (1 + sp / 14), delta = input.steer * maxSteer;
+  // steering: more lock than before, and it fades less with speed, so the car turns tighter
+  const maxSteer = .7 * C.steer / (1 + sp / 22), delta = input.steer * maxSteer;
   let yaw = -(p.v / (p.wb || WB)) * Math.tan(delta);
-  const lim = 13 * grip / Math.max(sp, 2);
+  const lim = 13 * grip / Math.max(sp, 2), want = yaw;
   p.skid = 0;
-  if (Math.abs(yaw) > lim){ p.skid = Math.min(1, (Math.abs(yaw) / lim - 1) * 2) * Math.min(1, sp / 8); yaw = Math.sign(yaw) * lim; }
+  // drifting: the handbrake (Space) or a hard turn at speed breaks the rear loose. Then the car can point one way
+  // and travel another (p.vh, its travel heading); grip slowly pulls the two back together. Steer into the slide
+  // to hold it, countersteer or let go to catch it. Off the drift, travel heading and heading are the same.
+  const canDrift = (p.kind === 'car' || p.kind === 'auto') && drive !== BUS_STATS && !p.fly && p.v > 0;
+  const hb = !!input.hb && state === 'play';
+  if (!canDrift) p.drift = false;
+  else if (!p.drift && ((hb && sp > 6) || (sp > 13 && Math.abs(input.steer) > .85 && Math.abs(want) > lim * 1.25 && gas))){ p.drift = true; p.vh = p.h; }
+  if (p.drift){
+    // the rear is loose: the nose swings further than the front wheels alone would take it, up to a limit
+    yaw = clamp(want, -1.3, 1.3);
+    if (hb) yaw += Math.sign(want) * .5 * Math.min(1, sp / 12);   // a handbrake flick throws the tail out harder
+    p.h += yaw * dt;
+    let slip = Math.atan2(Math.sin(p.h - p.vh), Math.cos(p.h - p.vh));
+    // grip pulls the travel direction round to where the car points: slowly in a drift, faster off the power
+    const pull = (hb ? .8 : gas ? 2.6 : 4.2) * grip;
+    p.vh += slip * Math.min(1, pull * dt);
+    slip = Math.atan2(Math.sin(p.h - p.vh), Math.cos(p.h - p.vh));
+    if (Math.abs(slip) > 1.15){ p.vh = p.h - Math.sign(slip) * 1.15; slip = Math.sign(slip) * 1.15; }   // no more than about 65 degrees sideways
+    // sliding scrubs speed off (more with the handbrake on)
+    p.v = Math.max(0, p.v - Math.abs(Math.sin(slip)) * 5.5 * dt);
+    p.slip = slip;
+    p.skid = Math.min(1, Math.abs(slip) / .45) * Math.min(1, sp / 6);
+    // caught it: travelling where it points again
+    if ((Math.abs(slip) < .06 && !hb && Math.abs(want) < lim * 1.1) || sp < 3){ p.drift = false; p.vh = p.h; }
+    p.x += Math.sin(p.vh) * p.v * dt; p.z += Math.cos(p.vh) * p.v * dt;
+  } else {
+    if (Math.abs(yaw) > lim){ p.skid = Math.min(1, (Math.abs(yaw) / lim - 1) * 2) * Math.min(1, sp / 8); yaw = Math.sign(yaw) * lim; }
+    p.h += yaw * dt; p.vh = p.h; p.slip = 0;
+    p.x += Math.sin(p.h) * p.v * dt; p.z += Math.cos(p.h) * p.v * dt;
+  }
   if (brk && sp > 7 && grip < .8) p.skid = Math.max(p.skid, .55);
-  p.h += yaw * dt; p.yaw = yaw;
-  p.x += Math.sin(p.h) * p.v * dt; p.z += Math.cos(p.h) * p.v * dt;
+  p.yaw = yaw;
   p.steerVis = delta; p.braking = !!brk && state !== 'result';
   if (fuel !== null && state === 'play') fuel = Math.max(0, fuel - (Math.abs(p.v * dt) * (.05 + .1 * (p.v / C.top) ** 2) + gas * dt * .35) * C.fuel);
   return gas;

@@ -24,6 +24,15 @@ traffic sticks to the main roads.
 mandir (on foot). Each one shows a cheat code; press <kbd>`</kbd> (or Cheats on the pause screen) and type it to
 turn it on. Cheats are off in races with friends.
 
+**Curvy roads.** The streets are not ruler-straight: they wind gently and rise and dip like real roads. The game
+still runs on a grid underneath (traffic, collisions, routes and the minimap are unchanged); the bend is applied when
+the city is drawn, in `js/curvy.js`. Add `?flat` to the address to see the old straight streets.
+Every vehicle also rides on springs (`js/suspension.js`): the nose dips under braking, squats under power, the body
+leans out of turns and floats over crests and bumps. Buses lean the most, sports cars the least.
+**Drifting.** Pull the handbrake (<kbd>Space</kbd>, or HAND BRAKE on touch screens) in a turn, or turn hard at full lock
+above about 45 km/h with the throttle on, and the back steps out with a tyre screech. Steer into the slide to hold it,
+countersteer or let go to catch it. <kbd>S</kbd> / <kbd>↓</kbd> is the normal brake. Bikes and buses don't drift.
+
 It is a plain static website: no build step, no server code, no accounts.
 
 ## Run it on your computer

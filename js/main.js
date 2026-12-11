@@ -27,6 +27,7 @@ function frame(now){
     if (!Foot.on) syncCar(player, dt, player.steerVis);
     player.mesh.position.y = (player.fy || 0) + (player.bob || 0);
     player.mesh.rotation.z = player.kind === 'bike' && state !== 'shop' ? clamp(-(player.yaw || 0) * Math.abs(player.v) * .07, -.45, .45) : 0;
+    Susp.apply(player, dt);
     if (hitCool > 0) hitCool -= dt;
     if (state === 'countdown'){
       countT -= dt; const n = Math.ceil(countT);

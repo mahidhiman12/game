@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Inter:wght@400;600&display=swap">
-<link rel="stylesheet" href="css/style.css?v=20261210m">
+<link rel="stylesheet" href="css/style.css?v=20261211b">
 <script>
 // if anything breaks while the game loads, say so on screen instead of leaving a black page
 window.addEventListener('error', e => {
@@ -67,6 +67,7 @@ window.addEventListener('error', e => {
   <div id="pedals">
     <div class="gearbox" id="gearbox" aria-label="Gear selector"><button data-g="P">P</button><button data-g="R">R</button><button data-g="N">N</button><button data-g="D">D</button></div>
     <button id="hornB" aria-label="Horn">HORN</button>
+    <div class="pedal" id="hbP" aria-label="Handbrake">HAND<br>BRAKE</div>
     <div class="pedal" id="brakeP">BRAKE</div>
     <div class="pedal" id="gasP">GAS</div>
   </div>
@@ -237,27 +238,29 @@ window.addEventListener('error', e => {
 <!-- game (classic scripts, loaded in order; they share one global scope) -->
 <script src="js/core.js?v=20261210m"></script>
 <script src="js/renderer.js?v=20261210m"></script>
+<script src="js/curvy.js?v=20261211a"></script>
 <script src="js/post.js?v=20261210m"></script>
 <script src="js/textures.js?v=20261210m"></script>
 <script src="js/materials.js?v=20261210m"></script>
 <script src="js/realism.js?v=20261210m"></script>
 <script src="js/geometry.js?v=20261210m"></script>
-<script src="js/city.js?v=20261210m"></script>
+<script src="js/city.js?v=20261211a"></script>
 <script src="js/lights.js?v=20261210m"></script>
 <script src="js/cars.js?v=20261210m"></script>
 <script src="js/models.js?v=20261210m"></script>
 <script src="js/vehicles.js?v=20261210m"></script>
 <script src="js/india-vehicles.js?v=20261210m"></script>
-<script src="js/cockpit.js?v=20261210m"></script>
+<script src="js/cockpit.js?v=20261211a"></script>
 <script src="js/humans.js?v=20261210m"></script>
 <script src="js/streetlife.js?v=20261210m"></script>
 <script src="js/bazaar.js?v=20261210m"></script>
 <script src="js/radio.js?v=20261210m"></script>
-<script src="js/traffic.js?v=20261210m"></script>
+<script src="js/traffic.js?v=20261211a"></script>
+<script src="js/suspension.js?v=20261211a"></script>
 <script src="js/weather.js?v=20261210m"></script>
-<script src="js/audio.js?v=20261210m"></script>
-<script src="js/input.js?v=20261210m"></script>
-<script src="js/game.js?v=20261210m"></script>
+<script src="js/audio.js?v=20261211b"></script>
+<script src="js/input.js?v=20261211b"></script>
+<script src="js/game.js?v=20261211b"></script>
 <script src="js/garage.js?v=20261210m"></script>
 <script src="js/missions.js?v=20261210m"></script>
 <script src="js/desi.js?v=20261210m"></script>
@@ -268,6 +271,6 @@ window.addEventListener('error', e => {
 <script src="js/hud.js?v=20261210m"></script>
 <script src="js/multiplayer.js?v=20261210m"></script>
 <script src="js/cheats.js?v=20261210m"></script>
-<script src="js/main.js?v=20261210m"></script>
+<script src="js/main.js?v=20261211a"></script>
 </body>
 </html>

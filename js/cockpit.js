@@ -119,7 +119,9 @@ const Cockpit = (() => {
   function place(shake){
     const want = (innerWidth < innerHeight ? 75 : 62) + 10; if (camera.fov !== want || camera.near !== .08){ camera.fov = want; camera.near = .08; camera.updateProjectionMatrix(); }
     const p = player, fy = (p.fy || 0) + (p.bob || 0), pitch = p.fy ? -Math.atan(flySlope(p.x) * Math.sin(p.h)) : 0;
-    g.position.set(p.x, fy, p.z); g.rotation.y = p.h; g.rotation.x = pitch;
+    // ride with the body on its springs (suspension.js)
+    const su = p.susp || { p:0, r:0, ay:0 };
+    g.position.set(p.x, fy + su.ay, p.z); g.rotation.order = 'YXZ'; g.rotation.y = p.h; g.rotation.x = pitch + su.p; g.rotation.z = su.r;
     if (wheel) wheel.rotation.z = (p.steerVis || 0) * 4.5;
     if (bars) bars.rotation.y = -(p.steerVis || 0) * .8;
     for (const n of needles) n.nd.rotation.z = 2.36 - 4.72 * n.fn();

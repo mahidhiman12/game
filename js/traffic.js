@@ -141,5 +141,6 @@ function syncCar(o, dt, steer){
   const u = o.mesh.userData;
   if (u.axis === 'x') for (const w of u.wheels) w.rotation.x += o.v * dt / u.wr; else for (const w of u.wheels) w.rotation.z -= o.v * dt / u.wr;
   if (steer !== undefined) for (const f of u.fronts) f.rotation.y = -steer;
+  if (o !== player) Susp.apply(o, dt);   // the player's is done in the main loop, after its height is set
 }
 

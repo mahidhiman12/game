@@ -4,7 +4,7 @@
 // input
 // =====================================================================
 const keys = {};
-const touch = { gas:false, brake:false, wheelHeld:false, wheelAngle:0, wid:null, lastA:0 };
+const touch = { gas:false, brake:false, hb:false, wheelHeld:false, wheelAngle:0, wid:null, lastA:0 };
 const input = { gas:0, brake:0, steer:0 };
 const WMAX = 140;
 if (window.matchMedia && matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
@@ -43,12 +43,13 @@ function pedal(el, key){
   const off = () => { touch[key] = false; el.classList.remove('on'); };
   el.addEventListener('pointerdown', on); el.addEventListener('pointerup', off); el.addEventListener('pointercancel', off); el.addEventListener('lostpointercapture', off);
 }
-pedal($('gasP'), 'gas'); pedal($('brakeP'), 'brake');
+pedal($('gasP'), 'gas'); pedal($('brakeP'), 'brake'); pedal($('hbP'), 'hb');
 $('hornB').addEventListener('pointerdown', e => { e.preventDefault(); Sound.horn(); MP.horn(); Desi.onHorn(); });
 $('gearbox').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b){ e.preventDefault(); shiftTo(b.dataset.g); } });
 function readInput(dt){
   input.gas = (keys.ArrowUp || keys.KeyW || touch.gas) ? 1 : 0;
-  input.brake = (keys.ArrowDown || keys.KeyS || keys.Space || touch.brake) ? 1 : 0;
+  input.brake = (keys.ArrowDown || keys.KeyS || touch.brake) ? 1 : 0;
+  input.hb = (keys.Space || touch.hb) ? 1 : 0;   // handbrake: locks the rear, for drifts
   const ks = ((keys.ArrowRight || keys.KeyD) ? 1 : 0) - ((keys.ArrowLeft || keys.KeyA) ? 1 : 0);
   if (touch.wheelHeld) input.steer = touch.wheelAngle / WMAX;
   else { input.steer = approach(input.steer, ks, (ks ? 3 : 4.5) * dt); touch.wheelAngle = input.steer * WMAX; }
