@@ -115,16 +115,17 @@ function updateCamera(dt){
   } else {
     const p = player, fx = Math.sin(Foot.on ? Foot.yaw : p.h), fz = Math.cos(Foot.on ? Foot.yaw : p.h);
     const hz = player.half || 2.2, k2 = hz - 2.2;
-    // inside a narrow gali the walls fill a normal chase view (seen edge-on they blur to flat grey): go up and look down instead
+    // inside a narrow gali: a short, low chase view that stays under the balconies, AC units and rooftop rooms.
+    // (An overhead view used to go up among the roofs, where the houses and balconies hid the car completely.)
     const gali = cam.mode !== 2 && inGali(p.x, p.z);
-    const cfg = gali ? (Foot.on ? [3, 8, 1.5, 0] : [4.5, 10.5, 2.5, 0]) : Foot.on ? (cam.mode === 1 ? [7, 11, 2, 0] : [4.2, 2.5, 4, 1.1]) : [[8.5 + k2 * 1.7, 3.4 + k2 * .7, 5, 1.2], [14 + k2 * 2, 17 + k2, 4, 0], [-(hz - 1.1), player.kind === 'bus' ? 2.7 : player.kind === 'bike' ? 1.75 : 1.5, 20, 1.3]][cam.mode];
+    const cfg = gali ? (Foot.on ? [2.8, 2.1, 4, 1.2] : [4 + k2 * 1.2, 2.5 + k2 * .5, 7, 1.1]) : Foot.on ? (cam.mode === 1 ? [7, 11, 2, 0] : [4.2, 2.5, 4, 1.1]) : [[8.5 + k2 * 1.7, 3.4 + k2 * .7, 5, 1.2], [14 + k2 * 2, 17 + k2, 4, 0], [-(hz - 1.1), player.kind === 'bus' ? 2.7 : player.kind === 'bike' ? 1.75 : 1.5, 20, 1.3]][cam.mode];
     const tx = p.x - fx * cfg[0], tz = p.z - fz * cfg[0], k = cam.mode === 2 ? 1 : 1 - Math.pow(.004, dt);
     cam.x = lerp(cam.x, tx, k); cam.z = lerp(cam.z, tz, k); cam.y = lerp(cam.y, cfg[1] + (p.fy || 0), cam.mode === 2 ? 1 : k);
     // in a narrow gali the chase camera would end up inside a house: pull it in toward the car and lift it a little
-    if ((cam.mode === 0 || Foot.on) && MOUTHS.length && solidAt(cam.x, cam.z)){
+    if ((cam.mode === 0 || Foot.on || gali) && MOUTHS.length && solidAt(cam.x, cam.z)){
       const dx = cam.x - p.x, dz = cam.z - p.z, d = Math.hypot(dx, dz); let t = 1;
       while (t > .15 && solidAt(p.x + dx * t, p.z + dz * t)) t -= .08;
-      cam.x = p.x + dx * t; cam.z = p.z + dz * t; cam.y = Math.max(cam.y, cfg[1] + (1 - t) * 3);
+      cam.x = p.x + dx * t; cam.z = p.z + dz * t; cam.y = Math.max(cam.y, cfg[1] + (1 - t) * (gali ? 1 : 3));
     }
     speedFov(Foot.on || Cockpit.on ? 0 : Math.abs(p.v));
     const sh = cam.shake; cam.shake = Math.max(0, cam.shake - dt * 1.5);
