@@ -219,7 +219,7 @@ function startLevel(idx){
   player.v = 0; player.bob = 0; player.gear = 'P'; player.rpm = 800; input.steer = 0; touch.wheelAngle = 0; player.mesh.visible = true;
   goals = []; let px = player.x, pz = player.z;
   clearParked();
-  const addParked = (x, z, h) => { const o = { x, z, h, v:0 }; o.mesh = makeCar({ body:TRAFFIC_BODIES[Math.floor(r() * TRAFFIC_BODIES.length)], color:TRAFFIC_COLORS[Math.floor(r() * TRAFFIC_COLORS.length)], kind:'parked' }); o.mesh.position.set(x, 0, z); o.mesh.rotation.y = h; scene.add(o.mesh); parked.push(o); };
+  const addParked = (x, z, h) => { const o = { x, z, h, v:0, body:TRAFFIC_BODIES[Math.floor(r() * TRAFFIC_BODIES.length)], col:TRAFFIC_COLORS[Math.floor(r() * TRAFFIC_COLORS.length)] }; o.mesh = makeCar({ body:o.body, color:o.col, kind:'parked' }); o.mesh.position.set(x, 0, z); o.mesh.rotation.y = h; scene.add(o.mesh); parked.push(o); };
   for (const kind of L.goals){
     if (kind === 'cp' || kind === 'far'){
       // 'far' is a long leg across the city, for the reach-on-time jaam missions

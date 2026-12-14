@@ -282,7 +282,8 @@ input{font:inherit;color:inherit;user-select:text;-webkit-user-select:text;touch
 body.roaming .timer{top:calc(58px + env(safe-area-inset-top,0px))}
 body.roaming .rj{top:calc(108px + env(safe-area-inset-top,0px))}
 #roamPhone{position:absolute;left:calc(12px + env(safe-area-inset-left,0px));top:46%;padding:9px 14px;font:700 13px var(--display);letter-spacing:.04em;color:#fff;cursor:pointer;pointer-events:auto}
-#roamCard{position:fixed;left:calc(12px + env(safe-area-inset-left,0px));top:calc(46% + 48px);width:min(330px,80vw);padding:12px 14px;z-index:29;border-color:rgba(246,180,44,.5)}
+#roamCard{position:fixed;left:calc(12px + env(safe-area-inset-left,0px));top:calc(46% + 48px);width:min(330px,80vw);max-height:calc(54vh - 60px);overflow-y:auto;padding:12px 14px;z-index:29;border-color:rgba(246,180,44,.5)}
+#roamList{position:absolute;left:calc(134px + env(safe-area-inset-left,0px));top:46%;padding:9px 14px;font:700 13px var(--display);letter-spacing:.04em;color:#fff;cursor:pointer;pointer-events:auto}
 #roamCard small{display:block;font:700 11px var(--display);letter-spacing:.12em;color:var(--amber);text-transform:uppercase}
 #roamCard p{margin:6px 0;font:500 15px/1.35 var(--body)}
 #roamCard b{display:block;font:600 13px var(--body);color:var(--go);margin-bottom:8px} #roamCard b.shady{color:#ff7a5c}
@@ -335,8 +336,12 @@ body.roaming .rj{top:calc(108px + env(safe-area-inset-top,0px))}
 #map{pointer-events:auto;cursor:pointer}
 
 /* Free Roam job phone */
-#roamCard .jobs{display:flex;flex-direction:column;gap:6px;margin:8px 0 10px}
-#roamCard .btn.job{display:flex;gap:10px;align-items:center;text-align:left;padding:8px 10px}
+#roamCard .jobs{display:flex;flex-direction:column;gap:4px;margin:6px 0 8px}
+#roamCard .btn.job{display:flex;gap:10px;align-items:center;text-align:left;padding:5px 9px}
+@media (max-height:820px){ #roamCard .btn.job em{display:none} }
 #roamCard .btn.job i{font:700 13px var(--display);font-style:normal;min-width:22px;padding:2px 0;border-radius:5px;background:var(--amber);color:#1a1300;text-align:center}
 #roamCard .btn.job span{display:flex;flex-direction:column} #roamCard .btn.job b{margin:0;color:#fff;font:600 14px var(--body)} #roamCard .btn.job em{font:400 12px/1.3 var(--body);font-style:normal;opacity:.75}
+#roamCard ul.exp{list-style:none;margin:8px 0 6px;padding:0;display:flex;flex-direction:column;gap:5px}
+#roamCard ul.exp li{display:flex;justify-content:space-between;gap:12px;font:500 14px var(--body)} #roamCard ul.exp li em{font:700 13px var(--display);font-style:normal;color:var(--go)}
+#roamCard ul.exp li.done{opacity:.45;text-decoration:line-through} #roamCard p.note{font:400 12px/1.35 var(--body);opacity:.75}
 #roamCard .btn.job.shady{border-color:rgba(255,90,60,.55)} #roamCard .btn.job.shady b{color:#ff9a7c}

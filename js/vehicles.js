@@ -115,15 +115,35 @@ function spawnTraffic(count, avoidX, avoidZ){
     placeLane(c);
     if (Math.hypot(c.x - avoidX, c.z - avoidZ) < 30) continue;
     if (traffic.some(o => Math.hypot(o.x - c.x, o.z - c.z) < 14)) continue;
-    chooseNext(c);
-    const kind = INDIA ? pickKind() : 'car';
-    if (kind === 'car'){
-      const taxi = !INDIA && Math.random() < .14;
-      c.mesh = makeCar({ body:taxi ? 'sedan' : TRAFFIC_BODIES[Math.floor(Math.random() * TRAFFIC_BODIES.length)], color:taxi ? 0xefb40b : TRAFFIC_COLORS[Math.floor(Math.random() * TRAFFIC_COLORS.length)], taxi, kind:'traffic', rusty:INDIA && Math.random() < .12 });
-      c.half = c.mesh.userData.half || 2.2;
-    } else { c.mesh = makeVehicle(kind); const u = c.mesh.userData; c.half = u.half; c.cr = u.cr; c.offs = u.offs; c.cruise = CRUISE[kind](); }
-    c.kind = kind; c.lat = 0; c.latT = 0; c.latTimer = Math.random() * 2;
+    chooseNext(c); dressTraffic(c, INDIA ? pickKind() : 'car');
     c.v = c.cruise * .6; scene.add(c.mesh); traffic.push(c);
   }
+}
+// give a traffic vehicle its body. o can ask for a particular body, colour or rust (Free Roam's export list).
+// Body, colour and rust are kept on the car so a stolen one (onfoot.js) looks like the one you took.
+function dressTraffic(c, kind, o){
+  o = o || {};
+  if (kind === 'car'){
+    const taxi = !INDIA && o.body == null && Math.random() < .14;
+    c.body = o.body || (taxi ? 'sedan' : TRAFFIC_BODIES[Math.floor(Math.random() * TRAFFIC_BODIES.length)]);
+    c.col = o.col != null ? o.col : taxi ? 0xefb40b : TRAFFIC_COLORS[Math.floor(Math.random() * TRAFFIC_COLORS.length)];
+    c.rusty = o.rusty != null ? o.rusty : INDIA && Math.random() < .12;
+    c.mesh = makeCar({ body:c.body, color:c.col, taxi, kind:'traffic', rusty:c.rusty, model:o.model });
+    c.half = c.mesh.userData.half || 2.2;
+  } else { c.mesh = makeVehicle(kind); const u = c.mesh.userData; c.half = u.half; c.cr = u.cr; c.offs = u.offs; c.cruise = CRUISE[kind](); }
+  c.kind = kind; c.lat = 0; c.latT = 0; c.latTimer = Math.random() * 2;
+}
+// one more vehicle on a random lane well out of sight (Free Roam keeps the streets full as you steal cars)
+function addTraffic(o){
+  o = o || {};
+  for (let t = 0; t < 80; t++){
+    const ln = randomLane(Math.random);
+    const c = { a:ln.a, b:ln.b, lg:ln.lg, s:4 + Math.random() * (ln.lg.len - 8), mode:'lane', v:0, cruise:8 + Math.random() * 3.5, wait:0, ghost:0, stun:0, traffic:true, braking:false };
+    placeLane(c);
+    if (Math.hypot(c.x - player.x, c.z - player.z) < 90 || traffic.some(q => Math.hypot(q.x - c.x, q.z - c.z) < 14)) continue;
+    chooseNext(c); dressTraffic(c, o.kind || (INDIA ? pickKind() : 'car'), o);
+    c.v = c.cruise * .6; scene.add(c.mesh); traffic.push(c); return c;
+  }
+  return null;
 }
 function clearParked(){ for (const o of parked) scene.remove(o.mesh); parked = []; }

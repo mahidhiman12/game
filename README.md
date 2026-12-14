@@ -106,6 +106,10 @@ Pick **Rang Nagar · India** and tap **Free Roam** on the menu. The whole city i
 - **Jugaad Garage** (orange **G**): repaint and change plates to drop all stars (when no cop is close), or repair damage.
 - **Pappu Bhai's Godown** (purple **H**): shady jobs. You only drive: pick up his boys, wait outside the shop while they grab the goods, then escape and bring the loot to the godown once the police have lost you. Bigger jobs unlock as you go and bring more stars. Getting busted loses the loot.
 - **On foot:** stop and press **F** to get out (or tap the button), walk with the arrow keys or the pedals and wheel, press **F** near your car to get back in. Shops with a yellow **₹** sign (also on the minimap) can be held up: walk up and press **T**. The shopkeeper fills the bag while the alarm rings, and the police are already on the way, so run back to your car and lose them. The cash only becomes yours once they've lost you; get busted and it's confiscated.
+- **Steal any ride:** on foot, walk up to any car, auto or bike that isn't going fast (stepping in front of one stops it), a parked car (kerbside or in a parking lot) or a scooter or motorbike parked outside the shops, and press **F** when the prompt says *Steal*. A driver jumps out shouting and runs off; a parked one is hot-wired (and a car's alarm may go off). Hold **Shift** to run (on touch screens, keep the pedal down and you break into a run). If a cop sees you, you're wanted at once; otherwise the owner may phone the police a few seconds later. Every car you leave behind stays parked where you left it (grey squares on the minimap, the last six) and **F** gets you back into it.
+- **Export list:** Pappu Bhai has buyers for four vehicles (press **L** or tap *List*, or ask at the godown). One of them has to be a particular colour and pays 40% more. Steal one, and the route points to the godown; lose any police, stop there and hand it over. You're paid less for damage, and the car is gone, so you're left on foot to steal your next ride. Finish the list for a ₹1500 bonus and a new list. Cars on the list keep turning up in traffic, and Free Roam keeps the streets full as you take cars off them.
+- **Safehouses:** three places to buy (house icons on the minimap, grey while for sale): Chhat Wala Kamra (₹1500, 1-car garage), Shanti Apartments 3B (₹4000, 2 cars) and Purani Haveli (₹9000, 4 cars). Stop outside one to buy it from Khurana ji. At your own place you can lie low to lose the police (if none of them can see you), park the car you're in inside its garage, or, on foot, take a stored car out, stolen ones included. Garages are saved between sessions, and Free Roam starts at your best safehouse.
+- **Story: Rang Nagar Ki Kahani:** the next mission comes to you as a phone call a few seconds into Free Roam and a little while after each one you finish (**Y** to accept; decline and they ring again later, or start it yourself from the phone). Six missions, played in order, about Pappu Bhai, the corrupt Inspector Chautala, his rival Bunty of Bunty Motors and Rani, who keeps everyone's books. Steal marked cars (yellow marker, diamond on the minimap), carry bribes past a reporter, get Rani to her train, save the ledgers from a raid, and in the finale take Chautala's jeep to the Rang Nagar Times. Missions pay ₹700 to ₹5000. Getting busted fails a mission and they call back to retry; **J** during a mission abandons it. Progress is saved.
 - Money, dues and your record (honest vs badnaam) are saved between sessions.
 
 ## Folder layout
@@ -140,8 +144,10 @@ js/                 game code, loaded in this order (classic scripts sharing one
                     ambulances, gully cricket, Holi, fireworks, baraat, pani puri hunt, dabbas,
                     Auto Duty, paint-job textures, achievements
   jaam.js           traffic jams, rerouting around them, the reach-on-time missions
-  roam.js           Free Roam: jobs, challan dues, wanted stars, police chases, thana, garage and Pappu Bhai's jobs
-  onfoot.js         Free Roam on foot: getting out of the car, walking, shop hold-ups
+  roam.js           Free Roam: jobs, challan dues, wanted stars, police chases, thana, garage, Pappu Bhai's jobs,
+                    the export list and safehouses
+  story.js          Free Roam story missions (Rang Nagar Ki Kahani)
+  onfoot.js         Free Roam on foot: getting out of the car, walking, shop hold-ups, stealing cars
   humans.js         jointed, skinned people with Indian clothing and walk/idle animation
   streetlife.js     parked scooters and bikes, handcarts and clutter, people walking on the footpaths
   hud.js            route, minimap, camera, HUD

@@ -163,5 +163,10 @@ const Life = (() => {
     }
   }
   buildTwoWheelers(); buildClutter(); buildPeds();
-  return { frame, levelStart, get count(){ return { peds:peds.length, bikes:obs.length }; } };
+  // a parked two-wheeler you ride off on (onfoot.js): gone from the kerb until the next level
+  function take(s){
+    s.on = false; for (const im of twoW[s.kind]){ im.setMatrixAt(s.k, HIDE); im.instanceMatrix.needsUpdate = true; }
+    const i = fixedObs.indexOf(s); if (i >= 0) fixedObs.splice(i, 1);
+  }
+  return { frame, levelStart, take, bikes:obs, get count(){ return { peds:peds.length, bikes:obs.length }; } };
 })();

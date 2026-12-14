@@ -132,7 +132,7 @@ function updateCamera(dt){
     if (Cockpit.on) Cockpit.place(sh);
     else { camera.position.set(cam.x + (Math.random() - .5) * sh, cam.y + (Math.random() - .5) * sh, cam.z + (Math.random() - .5) * sh);
       camera.lookAt(p.x + fx * cfg[2], cfg[3] + (p.fy || 0), p.z + fz * cfg[2]); }
-    player.mesh.visible = true;
+    player.mesh.visible = !(Foot.on && Foot.car && Foot.car.gone);   // a car handed over to Pappu Bhai is gone
     // centre the shadow map a little ahead of the car (where you look), snapped to whole shadow texels so edges don't crawl
     { const sx = p.x + fx * 18, sz = p.z + fz * 18, q = SHADOW_SPAN * 2 / sun.shadow.mapSize.x, X = Math.round(sx / q) * q, Z = Math.round(sz / q) * q;
       sun.position.set(X, 0, Z).add(sunOffset); sun.target.position.set(X, 0, Z); }

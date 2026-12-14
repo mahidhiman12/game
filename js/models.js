@@ -226,13 +226,18 @@ const CarModels = (() => {
   // a stand-in for one of the drawn bodies (makeCar), or null. o as makeCar's.
   function standIn(o){
     if (o.kind === 'player' || o.art || o.drawn) return null;
-    const pool = STAND_IN[o.rusty ? 'rusty' : o.taxi ? 'taxi' : o.body];
+    // o.model asks for one model in particular (Free Roam's export list and story targets); until it has loaded,
+    // the drawn car of the right shape is used rather than some other model
+    if (o.model && !ready[o.model]) return null;
+    const pool = o.model ? [o.model] : STAND_IN[o.rusty ? 'rusty' : o.taxi ? 'taxi' : o.body];
     if (!pool) return null;
     const live = pool.filter(id => ready[id]); if (!live.length) return null;
     const id = live[Math.floor(Math.random() * live.length)];
     // taxis and Ambassadors keep their own paint; white Ambassadors are what Delhi drives
     const own = o.taxi || id === 'ambassador';
-    return make(id, { color:own ? null : o.color, roof:o.roof, rusty:o.rusty, cheap:true });
+    const m = make(id, { color:own ? null : o.color, roof:o.roof, rusty:o.rusty, cheap:true });
+    if (m) m.userData.standIn = id;   // which model it is, so a stolen car (onfoot.js) can be the same one
+    return m;
   }
   // start downloading every model once the page is up, so the garage and the streets don't wait for them
   addEventListener('load', () => setTimeout(() => { for (const id in DEFS) load(id); }, 300));

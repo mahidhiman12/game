@@ -2,6 +2,10 @@
 // Metro Drive · On foot (Free Roam): stop, press F to get out of the car, walk or run, hold up a shop with T,
 // then run back to your car and lose the police. Nobody gets shot: you only wave the pistol and the shopkeeper
 // fills the bag. The cash counts once you've escaped (roam.js keeps it as "loot" until then).
+// Stealing: walk up to any car, auto or bike that isn't going fast (they slow down near people on foot), a car
+// parked at the kerb or in a parking lot, or a scooter or motorbike parked outside the shops, and press F. A driver
+// jumps out shouting and runs off; a parked one gets hot-wired. Hold Shift to run (on touch, keep the pedal down). Every car you leave behind stays parked where you
+// left it (grey squares on the map) and F gets you back into it.
 const Foot = (() => {
   const tobs = [];             // your parked car, so traffic stops for it (traffic.js reads this)
   const left = [];             // cars you swapped for another at a metro station: still parked where you left them
@@ -24,6 +28,29 @@ const Foot = (() => {
   ];
   const pick = a => a[Math.random() * a.length | 0];
   const allowed = () => Roam.active() && state === 'play';
+  const STEAL = { car:'car', auto:'auto', bike:'bike' }, KEEP = 6;
+  const JACK = {
+    car:[['Arre! Meri gaadi! Abhi EMI bhi baaki hai!', "Hey! My car! I haven't even paid off the loan!"], ['Bhai sahab, kam se kam tiffin toh nikalne do!', 'At least let me take my lunchbox out!'], ['Dinner tak lauta dena, haan?', 'Bring it back by dinner, okay?']],
+    auto:[['Meri roti-rozi hai ye auto! Police! Police!', 'This auto is my livelihood! Police! Police!'], ['Meter toh band kar do kam se kam!', 'At least switch the meter off!']],
+    bike:[['Helmet toh de do kam se kam!', 'At least give me the helmet!'], ['Papa ki bike hai! Ghar pe maar padegi!', "It's my dad's bike! I'll get thrashed at home!"]],
+  };
+  const WHO = { car:'Car owner', auto:'Auto-wala', bike:'Bike-wala' };
+  const peds = [];            // drivers running off after you take their ride
+  let curPaint = null, stolen = false, runT = 0;
+  // the closest plain paint to a traffic car's colour, so the car you steal looks like the one you took
+  function paintFor(hex){
+    let bi = 0, bd = Infinity;
+    PAINTS.forEach((q, i) => { if (q.art || q.roof != null) return; let d = 0; for (const k of [16, 8, 0]) d += (((q.hex >> k) & 255) - ((hex >> k) & 255)) ** 2; if (d < bd){ bd = d; bi = i; } });
+    return bi;
+  }
+  // the garage car closest to a traffic vehicle: the same 3D model if the garage has it, else the same body shape
+  const rideId = o => {
+    if (o.kind === 'auto' || o.kind === 'bike') return o.kind;
+    const m = o.mesh && o.mesh.userData.standIn, c = m && CARS.find(q => q.model === m && !q.vehicle);
+    if (c && (c.id !== 'rusty' || o.rusty)) return c.id;
+    return o.rusty ? 'rusty' : ({ hatch:'hatch', sedan:'sedan', suv:'suv', ev:'ev', coupe:'coupe' })[o.body] || 'sedan';
+  };
+  const rideName = o => o.kind === 'auto' ? 'auto' : o.kind === 'bike' ? 'bike' : 'car';
 
   // ---------------- the player on foot ----------------
   function makeMan(){
@@ -101,8 +128,79 @@ const Foot = (() => {
   function enter(){
     if (!on || rob) return;
     const p = player;
-    if (Math.hypot(p.x - car.x, p.z - car.z) > 3.8) return toast('Walk back to your car first (white square on the map)', 'info', 1500);
+    if (car.gone) return toast(car.gone === 'home' ? 'That car is in your safehouse garage. Take it out there, or steal another' : 'Pappu Bhai kept that one. Steal another, or walk to one of your parked cars', 'info', 2200);
+    if (Math.hypot(p.x - car.x, p.z - car.z) > 3.8) return toast('Walk back to your car, or up to any stopped car to steal it', 'info', 1600);
     restore(true); Sound.tone(150, .12, 'square', .07);
+  }
+  // ---------------- taking other cars ----------------
+  // how far the walker is from the body of a vehicle (0 = touching it)
+  function gap(o){
+    const dx = player.x - o.x, dz = player.z - o.z, s = Math.sin(o.h), c = Math.cos(o.h);
+    const half = o.half || (o.mesh && o.mesh.userData.half) || 2.1, wide = o.kind === 'bike' || o.life ? .4 : .9;
+    const al = Math.abs(dx * s + dz * c) - half, ac = Math.abs(dx * c - dz * s) - wide;
+    return Math.hypot(Math.max(0, al), Math.max(0, ac));
+  }
+  function nearRide(){
+    for (const o of left) if (gap(o) < 1.6) return { o, mine:true };
+    let best = null, bd = Infinity, from = null;
+    const consider = (o, src, reach) => { const g = gap(o); if (g < reach && g < bd){ bd = g; best = o; from = src; } };
+    for (const o of traffic){
+      if (o.amb || o.target || o.baraat || !STEAL[o.kind] || Math.abs(o.v) > 9 || (o.fy || 0) > .5) continue;
+      consider(o, 'traffic', 4);
+    }
+    // parked cars (kerbs and parking lots), but not the ones you left about yourself
+    for (const o of parked){ if (!o.mesh || o.id !== undefined || (o.x - player.x) ** 2 + (o.z - player.z) ** 2 > 64) continue; consider(o, 'parked', 1.8); }
+    // scooters and motorbikes parked outside the shops (streetlife.js)
+    for (const o of Life.bikes){ if (!o.on || (o.x - player.x) ** 2 + (o.z - player.z) ** 2 > 16) continue; consider(o, 'life', 1.4); }
+    return best ? { o:best, src:from } : null;
+  }
+  const rideLabel = r => r.src === 'life' ? (r.o.kind === 'scooter' ? 'scooter' : 'motorbike') : r.src === 'parked' ? 'parked car' : rideName(r.o);
+  function useF(){
+    if (!on) return exit();
+    if (rob) return;
+    if (!car.gone && Math.hypot(player.x - car.x, player.z - car.z) <= 3.8) return enter();
+    const r = nearRide();
+    if (r && r.mine) return retake(r.o);
+    if (r) return jack(r.o, r.src);
+    enter();
+  }
+  function jack(o, src){
+    src = src || 'traffic';
+    const kind = src === 'life' ? 'bike' : src === 'parked' ? 'car' : rideName(o), id = src === 'life' ? 'bike' : rideId(o);
+    const paint = src === 'life' ? paintFor(o.color) : kind === 'car' ? paintFor(o.col != null ? o.col : 0x8e979f) : kind === 'auto' ? 13 : Math.random() * 10 | 0;
+    if (src === 'traffic'){ const i = traffic.indexOf(o); if (i < 0) return; traffic.splice(i, 1); scene.remove(o.mesh); }
+    else if (src === 'parked'){ const i = parked.indexOf(o); if (i < 0) return; parked.splice(i, 1); scene.remove(o.mesh); }
+    else Life.take(o);
+    swapCar(o.x, o.z, o.h, id, paint); stolen = true; restore(true);
+    Sound.tone(220, .08, 'square', .08); setTimeout(() => Sound.tone(330, .1, 'square', .07), 90); cam.shake = .15;
+    if (src !== 'traffic'){
+      // nobody in it: hot-wire it. Now and then a parked car's alarm goes off
+      toast(src === 'life' ? 'Two wires, one kick-start… it\'s yours' : 'Hot-wired! It\'s yours', 'info', 1600);
+      if (src === 'parked' && Math.random() < .35){ toast('Car alarm!', 'bad', 1400); for (let k = 0; k < 8; k++) setTimeout(() => Sound.tone(k % 2 ? 880 : 660, .22, 'square', .05), k * 260); }
+      Roam.jacked(kind, carById(id).name, true);
+      return;
+    }
+    // the driver hops out on the kerb side and runs back the way they came
+    const m = Human.make(Math.random, { kind:Math.random() < .5 ? 'shirt' : 'kurta' }), sx = -Math.cos(o.h) * SIDE * 1.6, sz = Math.sin(o.h) * SIDE * 1.6;
+    m.position.set(o.x + sx, 0, o.z + sz); m.rotation.y = o.h + Math.PI; scene.add(m);
+    peds.push({ m, x:o.x + sx, z:o.z + sz, h:o.h + Math.PI, t:0, ph:0 });
+    const l = pick(JACK[kind]); say(WHO[kind], l[0], l[1], 3000);
+    Roam.jacked(kind, carById(id).name);
+  }
+  function retake(pk){
+    const i = left.indexOf(pk); if (i < 0) return;
+    left.splice(i, 1); const j = parked.indexOf(pk); if (j >= 0) parked.splice(j, 1); scene.remove(pk.mesh);
+    swapCar(pk.x, pk.z, pk.h, pk.id, pk.paint); damage = pk.dmg || 0; stolen = !!pk.stolen; restore(true);
+    Sound.tone(150, .12, 'square', .07); toast('Back in the ' + carById(pk.id).name, 'info', 1300);
+  }
+  function pedTick(dt){
+    for (const q of peds.slice()){
+      q.t += dt; const sp = q.t < .5 ? 0 : 3.4;
+      q.x += Math.sin(q.h) * sp * dt; q.z += Math.cos(q.h) * sp * dt; q.ph += dt * sp * 2.6;
+      q.m.position.set(q.x, 0, q.z); q.m.rotation.y = q.h;
+      if (sp) Human.walk(q.m, q.ph, 1); else Human.idle(q.m, worldT);
+      if (q.t > 7){ scene.remove(q.m); peds.splice(peds.indexOf(q), 1); }
+    }
   }
   function restore(toCar){
     if (!on) return;
@@ -183,7 +281,10 @@ const Foot = (() => {
         p.h += clamp(dh, -12 * dt, 12 * dt);
         if (fw > 0){ let dy = p.h - yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); yaw += dy * Math.min(1, 2.2 * dt); }
       }
-      spd = approach(spd, m > .1 ? 4.8 : 0, 18 * dt);
+      // Shift runs; on touch, keeping the pedal down breaks into a run after a moment
+      runT = live && touch.gas ? runT + dt : 0;
+      const run = live && (keys.ShiftLeft || keys.ShiftRight || runT > 1.1);
+      spd = approach(spd, m > .1 ? (run ? 8.2 : 4.8) : 0, 18 * dt);
       p.x += Math.sin(p.h) * spd * dt; p.z += Math.cos(p.h) * spd * dt;
     }
     collideFoot();
@@ -195,7 +296,7 @@ const Foot = (() => {
   function ui(){
     if (hint) return;
     hint = document.createElement('div'); hint.id = 'footHint'; hint.className = 'glass hidden'; $('hud').appendChild(hint);
-    bF = document.createElement('button'); bF.id = 'bFoot'; bF.className = 'glass hidden roam-act'; bF.onclick = () => on ? enter() : exit(); $('hud').appendChild(bF);
+    bF = document.createElement('button'); bF.id = 'bFoot'; bF.className = 'glass hidden roam-act'; bF.onclick = () => useF(); $('hud').appendChild(bF);
     bT = document.createElement('button'); bT.id = 'bRob'; bT.className = 'glass hidden roam-act'; bT.textContent = '🔫 Rob · T'; bT.onclick = () => startRob(); $('hud').appendChild(bT);
   }
   function frame(dt){
@@ -203,6 +304,7 @@ const Foot = (() => {
     if (!Roam.active()){ if (hint) { hint.classList.add('hidden'); bF.classList.add('hidden'); bT.classList.add('hidden'); } return; }
     ui();
     const p = player;
+    pedTick(dt);
     // shopkeepers: idle, then pull the shutter down a few seconds after a hold-up; reopen after a while
     for (const k of shops){
       if (k.robbed && k.closeT > 0){ k.closeT -= dt; if (k.closeT <= 0) scene.remove(k.man); }
@@ -214,28 +316,38 @@ const Foot = (() => {
       const ground = (() => { const b = blockAt(Math.floor(p.x / P), Math.floor(p.z / P)); return b && b.type !== 'lot' && p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1 && (!b.rects || solidAt(p.x, p.z)) ? .3 : 0; })();
       y = approach(y, ground, dt * 2.5);
       man.position.set(p.x, y, p.z); man.rotation.y = p.h;
-      if (Math.abs(spd) > .2){ ph += dt * Math.abs(spd) * 2.4; Human.walk(man, ph, clamp(Math.abs(spd) / 2, 0, 1)); } else Human.idle(man, worldT);
+      if (Math.abs(spd) > .2){
+        ph += dt * Math.abs(spd) * (spd > 5.5 ? 1.9 : 2.4); Human.walk(man, ph, clamp(Math.abs(spd) / 2, 0, 1));
+        // running: lean in, longer strides, arms pumping with bent elbows
+        if (spd > 5.5 && !rob){ const B = man.userData.human.B; B.spine.rotation.x = .2; for (const k of ['legL', 'legR', 'shinL', 'shinR']) B[k].rotation.x *= 1.5; B.armL.rotation.x *= 1.8; B.armR.rotation.x *= 1.8; B.foreL.rotation.x = B.foreR.rotation.x = -1.25; }
+      } else Human.idle(man, worldT);
       if (rob) { const h = man.userData.human; h.B.armR.rotation.x = -1.5 + Math.sin(worldT * 9) * .03; }
       if (cam.mode === 2) cam.mode = 0;
     }
     // prompts and touch buttons
-    const k = on && !rob ? nearShop() : null, dCar = on ? Math.hypot(p.x - car.x, p.z - car.z) : 0, canExit = !on && state === 'play' && Math.abs(p.v) < 1.5;
+    const k = on && !rob ? nearShop() : null, dCar = on ? (car.gone ? Infinity : Math.hypot(p.x - car.x, p.z - car.z)) : 0, canExit = !on && state === 'play' && Math.abs(p.v) < 1.5;
+    const ride = on && !rob && !k && dCar >= 3.8 ? nearRide() : null;
     let t = '';
     const mh = !rob ? Metro.hint() : '';
     if (rob) t = 'Keep your aim · moving away now means less cash';
     else if (k) t = `<b>T</b> Rob ${escHtml(k.d.name)} · ${'★'.repeat(k.d.stars)}`;
     else if (mh) t = mh;
     else if (on && dCar < 3.8) t = '<b>F</b> Get in the car';
-    else if (on) t = Roam.loot() ? 'Run to your car! (white square on the map)' : 'On foot · <b>F</b> near your car to get in';
+    else if (ride && ride.mine) t = `<b>F</b> Get back in the ${escHtml(carById(ride.o.id).name)}`;
+    else if (ride) t = `<b>F</b> Steal this ${rideLabel(ride)} · ★`;
+    else if (on && car.gone) t = 'On foot · walk up to any car or scooter and press <b>F</b> to take it · <b>Shift</b> run';
+    else if (on) t = Roam.loot() ? 'Run to your car! Hold <b>Shift</b> (white square on the map)' : 'On foot · <b>F</b> near your car to get in · <b>Shift</b> run';
     else if (canExit) t = '<b>F</b> Get out of the car';
     hint.innerHTML = t; hint.classList.toggle('hidden', !t || state !== 'play');
-    bF.textContent = on ? '🚗 Get in · F' : '🚶 Get out · F'; bF.classList.toggle('hidden', state !== 'play' || !(on ? dCar < 3.8 : canExit));
+    bF.textContent = !on ? '🚶 Get out · F' : dCar >= 3.8 && ride && !ride.mine ? '🔑 Steal · F' : '🚗 Get in · F';
+    bF.classList.toggle('hidden', state !== 'play' || !(on ? dCar < 3.8 || !!ride : canExit));
     bT.classList.toggle('hidden', !k || state !== 'play');
   }
   function drawMap(c){
     if (!Roam.active()) return;
     for (const k of shops){ if (k.robbed) continue; c.fillStyle = '#ffd23f'; c.beginPath(); c.arc(k.x, k.z, 5.5, 0, 7); c.fill(); c.save(); c.translate(k.x, k.z); c.rotate(-(player.h - Math.PI)); c.fillStyle = '#2a1c00'; c.font = '700 8px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('₹', 0, .5); c.restore(); }
-    if (on){ c.save(); c.translate(car.x, car.z); c.rotate(-car.h); c.fillStyle = '#fff'; c.fillRect(-3, -5, 6, 10); c.restore(); }
+    for (const o of left){ c.save(); c.translate(o.x, o.z); c.rotate(-o.h); c.fillStyle = 'rgba(200,205,210,.75)'; c.fillRect(-2.5, -4, 5, 8); c.restore(); }
+    if (on && !car.gone){ c.save(); c.translate(car.x, car.z); c.rotate(-car.h); c.fillStyle = '#fff'; c.fillRect(-3, -5, 6, 10); c.restore(); }
   }
   // ---------------- for the metro (metro.js) ----------------
   // put the walker somewhere else (getting off at another station), or hide them while they ride
@@ -247,7 +359,13 @@ const Foot = (() => {
     if (!on) return;
     const p = player, old = p.mesh;
     old.remove(headL, headT); p.mesh = null;
-    const pk = { x:car.x, z:car.z, h:car.h, v:0, half:car.half, offs:car.offs, cr:car.cr, mesh:old }; parked.push(pk); left.push(pk);
+    if (car.gone) scene.remove(old);   // handed over to Pappu Bhai: nothing left to park
+    else {
+      const pk = { x:car.x, z:car.z, h:car.h, v:0, half:car.half, offs:car.offs, cr:car.cr, mesh:old, id:drive.id, paint:curPaint != null ? curPaint : save.paint, dmg:damage, stolen }; parked.push(pk); left.push(pk);
+      // only the last few stay parked about the city; the oldest one gets towed
+      while (left.length > KEEP){ const q = left.shift(), j = parked.indexOf(q); if (j >= 0) parked.splice(j, 1); scene.remove(q.mesh); }
+    }
+    curPaint = paint; stolen = false;
     const fx = { half:p.half, offs:p.offs, cr:p.cr, kind:p.kind };
     buildPlayerCar(carId, paint);
     saved = { half:p.half, offs:p.offs, cr:p.cr };
@@ -257,11 +375,24 @@ const Foot = (() => {
     Object.assign(p, { half:fx.half, offs:fx.offs, cr:fx.cr });
     drive = carById(carId); damage = 0;
   }
-  function reset(show){ restore(false); left.length = 0; for (const k of shops){ k.robbed = false; k.closeT = 0; } if (built) showShops(!!show); if (!show && hint){ hint.classList.add('hidden'); bF.classList.add('hidden'); bT.classList.add('hidden'); } }
+  // the car you're sitting in is taken off you (an export delivery, or parked in your safehouse): you're left standing
+  // beside the empty spot
+  function handOver(why){
+    if (on) return false; exit(); if (!on) return false;
+    car.gone = why || 'export'; tobs.length = 0; player.mesh.visible = false; stolen = false; return true;
+  }
+  // what you're driving, to keep in a safehouse garage
+  const ride = () => ({ id:drive.id, paint:curPaint != null ? curPaint : save.paint, dmg:Math.round(damage), stolen });
+  // a car out of a safehouse garage, at the kerb: get straight in
+  function takeOut(x, z, h, c){
+    if (!on) return;
+    swapCar(x, z, h, c.id, c.paint); damage = c.dmg || 0; stolen = !!c.stolen; restore(true); Sound.tone(150, .12, 'square', .07);
+  }
+  function reset(show){ restore(false); left.length = 0; curPaint = null; stolen = false; for (const q of peds) scene.remove(q.m); peds.length = 0; for (const k of shops){ k.robbed = false; k.closeT = 0; } if (built) showShops(!!show); if (!show && hint){ hint.classList.add('hidden'); bF.classList.add('hidden'); bT.classList.add('hidden'); } }
   addEventListener('keydown', e => {
     if (e.repeat || !allowed()) return;
-    if (e.code === 'KeyF'){ if (on) enter(); else exit(); }
+    if (e.code === 'KeyF') useF();
     if (e.code === 'KeyT') startRob();
   });
-  return { get on(){ return on; }, get car(){ return car; }, get yaw(){ return yaw; }, get robbing(){ return !!rob; }, tobs, left, step, frame, drawMap, reset, exit, enter, startRob, teleport, hide, swapCar, _shops:shops };
+  return { get paint(){ return curPaint; }, get stolen(){ return stolen && !on; }, paintFor, handOver, ride, takeOut, get on(){ return on; }, get car(){ return car; }, get yaw(){ return yaw; }, get robbing(){ return !!rob; }, tobs, left, step, frame, drawMap, reset, exit, enter, startRob, teleport, hide, swapCar, _shops:shops };
 })();
