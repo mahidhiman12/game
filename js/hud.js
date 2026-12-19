@@ -127,6 +127,15 @@ function updateCamera(dt){
       while (t > .15 && solidAt(p.x + dx * t, p.z + dz * t)) t -= .08;
       cam.x = p.x + dx * t; cam.z = p.z + dz * t; cam.y = Math.max(cam.y, cfg[1] + (1 - t) * (gali ? 1 : 3));
     }
+    // the flyover: its ramps are solid concrete wedges that end a few metres short of the junctions, and the deck and
+    // pier caps hang over the cross streets. A chase camera trailing the car ends up inside them and the screen goes grey,
+    // so when it would, pull it in along the line to the car (checking the whole line, so nothing solid sits in between).
+    if (FLY && !p.fly && cam.mode !== 2){
+      const by = 1.2 + (p.fy || 0), dx = cam.x - p.x, dy = cam.y - by, dz = cam.z - p.z;
+      let hit = 1;
+      for (let t = .1; t <= 1.0001; t += .05) if (flySolidAt(p.x + dx * t, by + dy * t, p.z + dz * t)){ hit = t; break; }
+      if (hit < 1){ const t = Math.max(.12, hit - .08); cam.x = p.x + dx * t; cam.z = p.z + dz * t; cam.y = by + dy * t; }
+    }
     speedFov(Foot.on || Cockpit.on ? 0 : Math.abs(p.v));
     const sh = cam.shake; cam.shake = Math.max(0, cam.shake - dt * 1.5);
     if (Cockpit.on) Cockpit.place(sh);

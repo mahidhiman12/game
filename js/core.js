@@ -58,6 +58,12 @@ if (FLY) for (let i = FLY.i0; i < FLY.i1; i++) FLY_SEGS.add(segKey([i, FLY.j], [
 const flyH = x => !FLY || x <= FLY.xa || x >= FLY.xb ? 0 : Math.min(FLY.H, (x - FLY.xa) / FLY.RL * FLY.H, (FLY.xb - x) / FLY.RL * FLY.H);
 const flySlope = x => !FLY || x <= FLY.xa || x >= FLY.xb ? 0 : x < FLY.xa + FLY.RL ? FLY.H / FLY.RL : x > FLY.xb - FLY.RL ? -FLY.H / FLY.RL : 0;
 // a junction that the flyover passes over (traffic on it goes straight; cross traffic can't turn up onto it)
+// is this point inside the flyover's concrete (ramp wedges with their barriers, deck slab and pier caps)?
+function flySolidAt(x, y, z){
+  if (!FLY || Math.abs(z - FLY.z) > FLY.half + .4 || x < FLY.xa - .4 || x > FLY.xb + .4) return false;
+  if (x < FLY.xa + FLY.RL + .4 || x > FLY.xb - FLY.RL - .4) return y < flyH(x) + 1.2;   // a ramp: solid up to its barrier tops
+  return y > FLY.H - 2.1 && y < FLY.H + 1.2;                                               // the deck and pier caps
+}
 const underFly = n => !!FLY && n[1] === FLY.j && n[0] > FLY.i0 && n[0] < FLY.i1;
 const LIGHTS = new Set();
 if (INDIA){
