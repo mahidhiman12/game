@@ -3,14 +3,15 @@
 // =====================================================================
 // main loop
 // =====================================================================
-let last = performance.now();
+let last = performance.now(), slowFrame = 0;
 buildPlayerCar(save.car, save.paint);
 buildJunctionCops();
 openMenu();
 MP.init();
 function frame(now){
   requestAnimationFrame(frame);
-  const dt = Math.min(.05, Math.max(0, (now - last) / 1000)); last = now;
+  const rawMs = now - last, dt = Math.min(.05, Math.max(0, rawMs / 1000)); last = now;
+  adaptResolution(rawMs, dt); slowFrame ^= 1;
   let gas = 0;
   if (state !== 'paused'){
     readInput(dt); worldT += dt; updateLights(); updateMetro(dt);
@@ -48,7 +49,7 @@ function frame(now){
   Sound.engine(player.rpm || 800, gas, state === 'play' || state === 'countdown', eKind);
   MP.update(dt); Cheats.frame(state === 'paused' ? 0 : dt); Desi.frame(state === 'paused' ? 0 : dt); Life.frame(state === 'paused' ? 0 : dt); Bazaar.frame(state === 'paused' ? 0 : dt); Foot.frame(state === 'paused' ? 0 : dt); Metro.frame(state === 'paused' ? 0 : dt);
   updateCamera(dt); if (window.__camHold){ camera.position.copy(__camHold.p); camera.lookAt(__camHold.t); } // test hook: hold a fixed shot
-  updateWeather(state === 'paused' ? 0 : dt); updateLampLights(dt); updateCarGlows(); updateHud(); drawMap(now);
+  updateWeather(state === 'paused' ? 0 : dt); updateLampLights(dt); updateCarGlows(); if (slowFrame){ updateHud(); drawMap(now); } // HUD text + minimap at half rate
   Post.render();
 }
 window.__bootOk = true; // everything loaded: from here on errors don't show the load-error box

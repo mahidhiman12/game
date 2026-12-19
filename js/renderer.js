@@ -5,12 +5,23 @@
 // =====================================================================
 const canvas = $('game');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias:true, powerPreference:'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, HIGH ? 2 : 1.25));
+// dynamic resolution: start at a sensible cap, then lower/raise the pixel ratio from the measured frame time
+const PR_MAX = Math.min(window.devicePixelRatio || 1, HIGH ? 1.5 : 1.25), PR_MIN = Math.min(PR_MAX, .6);
+let prCur = PR_MAX, prAvg = 16.7, prCool = 2;
+renderer.setPixelRatio(prCur);
+function adaptResolution(ms, dt){
+  if (!(ms > 0) || ms > 250) return; // ignore tab switches and one-off hitches
+  prAvg += (ms - prAvg) * .05; prCool -= dt; if (prCool > 0) return;
+  let next = prCur;
+  if (prAvg > 21) next = Math.max(PR_MIN, prCur - .1);         // under ~48 fps: render fewer pixels
+  else if (prAvg < 14.5) next = Math.min(PR_MAX, prCur + .05); // comfortably fast: claw quality back
+  if (Math.abs(next - prCur) > .001){ prCur = next; renderer.setPixelRatio(prCur); prCool = 1; } else prCool = .5;
+}
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1;
 renderer.shadowMap.enabled = HIGH;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 const MAX_ANISO = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 const scene = new THREE.Scene();
 scene.background = col(0xbcd7ee);
@@ -20,7 +31,7 @@ const hemi = new THREE.HemisphereLight(0xffffff, 0x404040, .5); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffffff, 2.6);
 // High: a 4096 shadow map over 120 m around the view gives crisp shadows from poles, wires, grills and people
 const SHADOW_SPAN = HIGH ? 62 : 80;
-sun.castShadow = HIGH; sun.shadow.mapSize.set(HIGH ? 4096 : 2048, HIGH ? 4096 : 2048);
+sun.castShadow = HIGH; sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left:-SHADOW_SPAN, right:SHADOW_SPAN, top:SHADOW_SPAN, bottom:-SHADOW_SPAN, near:1, far:400 });
 sun.shadow.bias = -0.0004; sun.shadow.normalBias = .03;
 scene.add(sun, sun.target);
